@@ -1,0 +1,6 @@
+{
+  "kind": "gateReads",
+  "_": "What this repository's gate reads. `**` because the publication sweep (tools/check-publication.mjs) reads every tracked file and every commit message, so no change is outside the gate: a document commit can turn it red. The gate builds nothing: there is no project file in this repository.",
+  "reads": ["**"],
+  "notRead": []
+}

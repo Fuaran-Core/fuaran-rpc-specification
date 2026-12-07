@@ -1,0 +1,194 @@
+#Requires -Version 7.0
+<#
+.SYNOPSIS
+    The gate for the Fuaran.RPC specification and its conformance corpus.
+
+.DESCRIPTION
+    Four checks, in order, each answering a question the others cannot:
+
+      1. The emitter reproduces the corpus. tools/emit.mjs turns the vector models into bytes and
+         compares them, and the manifest, with what is committed. It also runs every vector through
+         the reference codecs: a canonical vector must decode and encode back to itself, a tolerated
+         spelling must read as the value it names, and a refused document must be refused with the
+         code and at the path the vector states. This is the text checking that it still determines
+         the bytes.
+
+      2. The manifest describes the tree. tools/check-manifest.mjs reads the manifest, the corpus
+         and the specification, and nothing of the emitter: every enumerated file is present, every
+         present file is enumerated, every digest matches its file, every canonical file is canonical
+         text, and every vector is cited by the clause it names. The emitter cannot see a fixture the
+         manifest forgot; this can.
+
+      3. The publication sweep finds nothing. tools/check-publication.mjs reads every file the
+         repository tracks or is about to track, and every commit message reachable from HEAD.
+
+      4. Every check can go red. A gate is exactly the kind of code that passes by doing nothing, so
+         each check is run against a deliberately changed copy of the tree and required to fail. The
+         copy lives in a temporary directory; the real tree is never modified.
+
+    Everything runs on Node's standard library. There is no build step, no package manager and nothing
+    to install beyond PowerShell 7 and Node. A missing Node fails the gate; no check is skipped for it.
+
+.PARAMETER SkipEmitter
+    Skip check 1.
+.PARAMETER SkipManifest
+    Skip check 2.
+.PARAMETER SkipPublication
+    Skip check 3.
+.PARAMETER SkipSelfTest
+    Skip check 4.
+#>
+[CmdletBinding()]
+param(
+    [switch] $SkipEmitter,
+    [switch] $SkipManifest,
+    [switch] $SkipPublication,
+    [switch] $SkipSelfTest
+)
+
+$ErrorActionPreference = "Stop"
+$global:LASTEXITCODE = 0
+$root = $PSScriptRoot
+
+$node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $node) {
+    Write-Host "FAILED: Node is not on PATH. The gate needs it and skips nothing without it." -ForegroundColor Red
+    exit 1
+}
+
+function Invoke-Tool {
+    # Runs one of the tools under a tree and returns its exit code; its output goes to the host.
+    param([string] $Tree, [string] $Tool)
+    $global:LASTEXITCODE = 0
+    & $node.Source (Join-Path $Tree "tools" $Tool) | Out-Host
+    return $LASTEXITCODE
+}
+
+function Invoke-Stage {
+    param([string] $Name, [string] $Tool)
+    Write-Host "== $Name" -ForegroundColor Cyan
+    $code = Invoke-Tool -Tree $root -Tool $Tool
+    if ($code -ne 0) {
+        Write-Host "FAILED: $Name (exit $code)" -ForegroundColor Red
+        exit $code
+    }
+}
+
+# A stage that is skipped says so, so that a transcript never reads as though it ran.
+$skipped = @()
+if ($SkipEmitter) { $skipped += "1 (emitter)" } else { Invoke-Stage "1. the emitter reproduces the corpus" "emit.mjs" }
+if ($SkipManifest) { $skipped += "2 (manifest)" } else { Invoke-Stage "2. the manifest describes the tree" "check-manifest.mjs" }
+if ($SkipPublication) { $skipped += "3 (publication)" } else { Invoke-Stage "3. the publication sweep" "check-publication.mjs" }
+if ($SkipSelfTest) { $skipped += "4 (self-test)" }
+
+if (-not $SkipSelfTest) {
+    Write-Host "== 4. every check can go red" -ForegroundColor Cyan
+    $scratch = Join-Path ([System.IO.Path]::GetTempPath()) ("fuaran-rpc-gate-" + [System.Guid]::NewGuid().ToString("N"))
+    $failed = @()
+
+    function New-Copy {
+        # A fresh copy of the three directories the checks read. Nothing else is copied, so the copy is
+        # no repository and the sweep reads it by walking it.
+        if (Test-Path $scratch) { Remove-Item -Recurse -Force $scratch }
+        New-Item -ItemType Directory -Path $scratch | Out-Null
+        foreach ($dir in "corpus", "spec", "tools") {
+            Copy-Item -Recurse -Path (Join-Path $root $dir) -Destination (Join-Path $scratch $dir)
+        }
+    }
+
+    function Test-Red {
+        # Changes a fresh copy and requires the named tool to fail on it. `Marker`, when given, must
+        # appear in the tool's output: the tool must fail for the change it was handed.
+        param([string] $Name, [string] $Tool, [scriptblock] $Change, [string] $Marker)
+        New-Copy
+        & $Change
+        $global:LASTEXITCODE = 0
+        $output = & $node.Source (Join-Path $scratch "tools" $Tool) 2>&1 | Out-String
+        $code = $LASTEXITCODE
+        if ($code -eq 0) {
+            $script:failed += "$Name`: $Tool stayed green"
+            Write-Host "  NOT RED  $Name" -ForegroundColor Red
+        }
+        elseif ($Marker -and ($output -notmatch [regex]::Escape($Marker))) {
+            $script:failed += "$Name`: $Tool failed without saying '$Marker'"
+            Write-Host "  WRONG RED  $Name" -ForegroundColor Red
+        }
+        else {
+            Write-Host "  red, as it must be: $Name"
+        }
+    }
+
+    $in = { param([string] $Relative) Join-Path $scratch $Relative }
+    $rewrite = {
+        param([string] $Relative, [string] $From, [string] $To)
+        $path = & $in $Relative
+        $text = [System.IO.File]::ReadAllText($path)
+        if (-not $text.Contains($From)) { throw "self-test: '$From' is not in $Relative" }
+        [System.IO.File]::WriteAllText($path, $text.Replace($From, $To))
+    }
+
+    try {
+        # The control: an unchanged copy is green under all three, so a red below is the change's doing.
+        New-Copy
+        foreach ($tool in "emit.mjs", "check-manifest.mjs", "check-publication.mjs") {
+            $global:LASTEXITCODE = 0
+            & $node.Source (Join-Path $scratch "tools" $tool) | Out-Null
+            if ($LASTEXITCODE -ne 0) { $failed += "control: $tool is red on an unchanged copy" }
+        }
+
+        Test-Red "a fixture's bytes change (emitter)" "emit.mjs" -Marker "DIFFERS" -Change {
+            [System.IO.File]::AppendAllText((& $in "corpus/request/get.json"), " ")
+        }
+        Test-Red "a fixture's bytes change (manifest)" "check-manifest.mjs" -Marker "digest" -Change {
+            [System.IO.File]::AppendAllText((& $in "corpus/request/get.json"), " ")
+        }
+        Test-Red "a fixture is deleted" "check-manifest.mjs" -Marker "is missing" -Change {
+            Remove-Item (& $in "corpus/error/declined.json")
+        }
+        Test-Red "a file the manifest does not list" "check-manifest.mjs" -Marker "not in the manifest" -Change {
+            [System.IO.File]::WriteAllText((& $in "corpus/request/stray.json"), "{}")
+        }
+        Test-Red "a clause stops citing its vector" "check-manifest.mjs" -Marker "does not cite it" -Change {
+            & $rewrite "spec/fuaran-rpc.md" '`reply/count`, ' ''
+        }
+        Test-Red "the text cites a vector that does not exist" "check-manifest.mjs" -Marker "does not list" -Change {
+            & $rewrite "spec/fuaran-rpc.md" '`reply/count`, ' '`reply/count`, `reply/no-such-vector`, '
+        }
+        Test-Red "a vector expects a code outside Appendix A" "check-manifest.mjs" -Marker "no code of Appendix A" -Change {
+            & $rewrite "corpus/manifest.json" '"code": "UnknownTag"' '"code": "UnknownCase"'
+        }
+        Test-Red "a canonical file is not canonical text" "check-manifest.mjs" -Marker "not canonical text" -Change {
+            & $rewrite "corpus/request/find-all-arguments.json" '{"after":"i-9",' '{ "after":"i-9",'
+        }
+        Test-Red "a vector expects another refusal than the text gives" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/vectors.mjs" '"UnknownTag", ["status"]' '"WrongKind", ["status"]'
+        }
+        Test-Red "a tolerated spelling stops reading as its value" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/vectors.mjs" '"filter":{"$type":"All"},"limit":20}' '"filter":{"$type":"All"},"limit":21}'
+        }
+        Test-Red "the canonical writer's member order changes" "emit.mjs" -Marker "DIFFERS" -Change {
+            & $rewrite "tools/canonical.mjs" '.sort(ordinal)' '.sort(ordinal).reverse()'
+        }
+        Test-Red "a file names something private" "check-publication.mjs" -Marker "PUBLIC" -Change {
+            # Assembled here so that this script does not itself hold what the sweep refuses.
+            $word = "cook" + "book"
+            [System.IO.File]::WriteAllText((& $in "spec/note.md"), "See the $word for more.`n")
+        }
+    }
+    finally {
+        if (Test-Path $scratch) { Remove-Item -Recurse -Force $scratch }
+    }
+
+    if ($failed.Count -gt 0) {
+        $failed | ForEach-Object { Write-Host "FAILED: $_" -ForegroundColor Red }
+        exit 1
+    }
+}
+
+if ($skipped.Count -gt 0) {
+    Write-Host ("PASSED, with checks skipped: " + ($skipped -join ", ")) -ForegroundColor Yellow
+}
+else {
+    Write-Host "PASSED" -ForegroundColor Green
+}
+exit 0
