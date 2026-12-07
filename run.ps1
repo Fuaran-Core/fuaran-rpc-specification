@@ -232,6 +232,25 @@ if (-not $SkipSelfTest) {
         Test-Red "the job reader stops bounding progress" "emit.mjs" -Marker "REFERENCE" -Change {
             & $rewrite "tools/profiles.mjs" '(p.value >= 0 && p.value <= 1)' '(p.value >= 0)'
         }
+        # The points 0.4.0 closed: the method members, refused contracts, the empty reply, a path index, field lines.
+        Test-Red "a method member written at its default stops being left out" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/wire.mjs" '  alone: (v) => v === false,' ''
+        }
+        Test-Red "the contract check stops refusing alone beyond a call" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/wire.mjs" 'faults.add("alone beyond a call")' '0'
+        }
+        Test-Red "a refused contract carries a code and a path" "check-manifest.mjs" -Marker "carries no 'expected'" -Change {
+            & $rewrite "corpus/manifest.json" '"id": "contract/reject-no-contract",' ('"id": "contract/reject-no-contract", "expected": {"code": "InvalidJson", "path": []},')
+        }
+        Test-Red "the reply of a method that declares nothing is not empty" "check-manifest.mjs" -Marker "not an empty file" -Change {
+            [System.IO.File]::AppendAllText((& $in "corpus/reply/put.json"), "null")
+        }
+        Test-Red "a negative path index is refused at the member" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/vectors.mjs" '"OutOfRange", ["errors", 0, "path", 1]' '"OutOfRange", ["errors", 0, "path"]'
+        }
+        Test-Red "the field-line table reads other white space as HTTP's" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/vectors.mjs" '{ line: "Fuaran-Rpc-Schema: 2 " }' '{ line: "Fuaran-Rpc-Schema: 2 ", version: 2 }'
+        }
         Test-Red "a file names something private" "check-publication.mjs" -Marker "PUBLIC" -Change {
             # Assembled here so that this script does not itself hold what the sweep refuses.
             $word = "cook" + "book"

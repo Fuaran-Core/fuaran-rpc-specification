@@ -122,7 +122,10 @@ for (const v of vectors) {
     if (sha256(read) !== f.sha256) fail(`${at}: corpus/${f.file} does not have the digest the manifest records`);
     if (!texts.includes(f)) continue;
     if (read.includes(0x0d)) fail(`${at}: corpus/${f.file} holds a carriage return, which a checkout may rewrite`);
-    if (["hash", "round-trip", "table"].includes(v.kind)) {
+    // The reply of a method that declares nothing is no document: an empty file with no value (section 8.4).
+    const noDocument = v.family === "reply" && v.kind === "round-trip" && v.value === undefined;
+    if (noDocument && read.length !== 0) fail(`${at}: a reply with no value is not an empty file`);
+    if (["hash", "round-trip", "table"].includes(v.kind) && !noDocument) {
       // A stream is frames: 1E, a canonical text, 0A (section 12.3). Every other text is one canonical text.
       const parts = frames ? read.toString("utf8").split("\u001e") : [read.toString("utf8")];
       if (frames && (parts.shift() !== "" || !parts.every((p) => p.endsWith("\n"))))
@@ -145,7 +148,12 @@ for (const v of vectors) {
     if (!target || target.family !== v.family || !["hash", "round-trip"].includes(target.kind))
       fail(`${at}: 'canonical' does not name a hash or round-trip vector of its family`);
   }
-  if (v.kind === "reject") {
+  if (v.kind === "round-trip" && v.value === undefined && v.family !== "reply")
+    fail(`${at}: a round-trip vector states its 'value'`);
+  // A contract is refused whole and the refusal does not cross the wire: it has no code or path (section 3.6).
+  if (v.kind === "reject" && v.family === "contract") {
+    if (v.expected !== undefined) fail(`${at}: a refused contract carries no 'expected'`);
+  } else if (v.kind === "reject") {
     const e = v.expected ?? {};
     if (!codes.includes(e.code)) fail(`${at}: expects '${e.code}', which is no code of Appendix A`);
     if (!Array.isArray(e.path) || !e.path.every((p) => typeof p === "string" || (Number.isInteger(p) && p >= 0)))

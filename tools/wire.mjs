@@ -741,6 +741,17 @@ export function schemaOf(fieldValue) {
   return n <= 2147483647 ? n : undefined;
 }
 
+/**
+ * Section 5.6: the version a `Fuaran-Rpc-Schema` field line states as it arrived, name and colon included.
+ * HTTP's layer removes the spaces and horizontal tabs after the colon and at the end, and nothing else;
+ * section 7.2 reads what is left.
+ */
+export function schemaOfLine(line) {
+  const m = /^Fuaran-Rpc-Schema:(.*)$/s.exec(line);
+  if (!m) return undefined;
+  return schemaOf(m[1].replace(/^[ \t]+/, "").replace(/[ \t]+$/, ""));
+}
+
 /** Section 7.4: the highest version both sides hold, or undefined when they hold none in common. */
 export function negotiate(spoken, served) {
   const common = spoken.filter((v) => served.includes(v));
@@ -792,6 +803,8 @@ const METHOD_DEFAULTS = {
   idempotent: (v) => v === false,
   readPolicy: (v) => v.$type === "unstated",
   record: (v) => v.arguments === false && v.result === false,
+  alone: (v) => v === false,
+  author: (v) => v.$type === "unstated",
 };
 
 /**
@@ -815,6 +828,65 @@ export function canonicalDocument(doc) {
     }
   }
   return d;
+}
+
+/**
+ * Section 3.6, in part: the faults of a contract document under the rules the corpus's refused documents
+ * exercise, each named once. An empty list says none of those rules fails; the other rules of section 3.6
+ * are the host's to check and are not checked here.
+ */
+export function contractFaults(doc) {
+  const faults = new Set();
+  const named = (list, name) => (doc[list] ?? []).find((x) => x.name === name);
+  const seen = new Set();
+  const reach = (type) => {
+    switch (type?.$type) {
+      case "record":
+      case "enum":
+      case "union": {
+        const key = `${type.$type}:${type.name}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const declared = named(`${type.$type}s`, type.name);
+        if (!declared) return void faults.add("undeclared type");
+        if (type.$type === "enum") {
+          if (declared.aliases?.length) faults.add("wire member");
+          return;
+        }
+        if (type.$type === "record" && declared.inline) faults.add("wire member");
+        if (type.$type === "union" && (declared.byPresence?.length || declared.tagRule !== undefined || declared.transparentCase !== undefined))
+          faults.add("wire member");
+        const fieldsOf = type.$type === "record" ? [declared.fields] : declared.cases.map((c) => (c.hosted ? faults.add("wire member") : 0, c.fields));
+        for (const f of fieldsOf.flat()) {
+          if (f.aliases?.length || f.presence !== undefined) faults.add("wire member");
+          reach(f.type);
+        }
+        return;
+      }
+      case "list":
+      case "set":
+        return reach(type.of);
+      case "tuple":
+        return type.of.forEach(reach);
+      case "map":
+        return reach(type.values);
+      case "keyedMap":
+        reach(type.keys);
+        return reach(type.values);
+    }
+  };
+  if (!doc.contracts?.length) faults.add("no contract");
+  if (doc.wire !== undefined) faults.add("wire member");
+  for (const c of doc.contracts ?? [])
+    for (const m of c.methods) {
+      if (!m.authority?.length) faults.add("no authority");
+      if (m.alone === true && (m.shape ?? "call") !== "call") faults.add("alone beyond a call");
+      if (m.author?.$type === "party" && !(typeof m.author.name === "string" && m.author.name.length > 0))
+        faults.add("unnamed author");
+      for (const a of m.arguments) reach(a.type);
+      reach(m.result);
+    }
+  return [...faults];
 }
 
 /** What the strict reader read, as a plain model: a `Map` as an object, a number as an integer or a `Float`. */

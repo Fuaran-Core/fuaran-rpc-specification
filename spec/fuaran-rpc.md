@@ -1,6 +1,6 @@
 # The Fuaran.RPC specification
 
-Specification version: `0.3.0`
+Specification version: `0.4.0`
 
 This document specifies Fuaran.RPC: how a method declared once in a contract document is called over HTTP,
 what bytes cross, and what each side does when a call cannot be served. It is written to be implemented from
@@ -172,6 +172,12 @@ on what they say.
 | `records`, `enums`, `unions` | The declared types the contracts' methods use (section 3.5). |
 | `kinds`, `nodeFields`, `defaults`, `harden` | Not read by this specification. |
 
+Two members of a method, `alone` and `author` (section 3.3), are this specification's own: the language's
+reference does not declare them in this version, and a reader built on it does not read a document that writes
+them. A host reads them itself, and reads the rest of the document as the language does. Each has a default that
+is never written (section 3.7), so a document that declares neither is a document of the language exactly as
+before, with the identity it had (section 3.8).
+
 ### 3.2 A contract
 
 | Member | Holds | When absent |
@@ -200,10 +206,19 @@ nowhere else.
 | `auditKind` | A string a host files a record of the call under. The value is the host's. | No audit kind. |
 | `rateLimit` | `{"calls": n, "seconds": n}`: at most `calls` calls in any window of `seconds` seconds. Whose calls are counted together is the host's. | No limit declared. |
 | `serves` | The schema versions the method serves (section 7.1): a non-empty array of positive integers. | Never absent. |
+| `alone` | `true` when every call of the method is sent alone, and never in a batch (section 11.8). | `false` |
+| `author` | Whose content the method's answer is. `{"$type":"unstated"}`: the contract does not say, and it is the host's to say. `{"$type":"host"}`: the host's own: what it computed, holds or decided. `{"$type":"party","name":s}`: content a party beyond the host supplied, which the host passes on; `s` names that party, and the value is the host's, as `authority`'s are. | Unstated. |
 | `doc` | What the method does. | No description. |
 
 A member whose third column names a default is written only when its value is not that default
 (section 3.7).
+
+`alone` and `author` say something about a call that its other members do not, and neither changes what crosses
+the wire. `alone` binds a caller of the profile `batching`, which keeps the method's calls out of its batches; a
+server answers a call of the method in a batch as it would answer it alone. `author` says who wrote what the
+answer carries, for whoever records it, shows it or hands it on: a host's policy may treat content the host wrote
+and content it passed on differently, and a reply that carries another party's words is not the host's word. It
+does not say how far that content may be trusted, which is the host's to judge.
 
 ### 3.4 An argument
 
@@ -254,6 +269,20 @@ A field is `{"name":n,"type":T,"optionality":O}` with the optionalities of secti
 that takes type parameters, and the types `json` and `node`, are the interface definition language's; a
 method that uses one is outside the corpus of this version.
 
+These members are the whole of a type's wire form in this specification. The language can declare more of a
+type, and some of what it declares changes how a value is written or read: a record declared `inline` writes its
+fields as members of the object that holds it, with no object of its own; a union declared `byPresence` tells its
+cases apart by which members are present, with no `$type`; a union's `tagRule` writes a tag other than the case's
+name, and its `transparentCase` writes one case bare; a case's `hosted` hands its members to a codec the host
+writes; a field's or an enumeration's `aliases` read spellings other than the name; a field's `presence` leaves
+a member out by what another member holds; and the document's `wire` tags unions by another member than
+`$type`. This version gives none of these a wire form, and a method that would need one is not well-formed
+(section 3.6).
+
+A type that a method **reaches** is a type of one of its arguments or of its result, or a type that a type it
+reaches names: the type of a field of a record or of a case of a union, the items of a list, a set, a tuple or a
+map, and the keys of a keyed map.
+
 ### 3.6 Well-formedness
 
 A contract document is **well-formed** when all of these hold. A host MUST NOT register a method from a
@@ -268,9 +297,22 @@ document that is not well-formed.
 - An invalidation names at least one method, each once, each a method of the same contract.
 - A rate limit's count and window are positive. An audit kind is non-empty, well-formed text.
 - Every type a method names is declared, has a wire form and admits at least one value.
+- No type a method reaches declares a member of section 3.5's list that changes a wire form (`inline`,
+  `byPresence`, `tagRule`, `transparentCase`, `hosted`, `aliases`, `presence`), and the document declares no
+  `wire`.
 - A constraint fits its argument's type and admits at least one value. A declared default is a value of the
   argument's type and lies inside its constraint.
+- A method that declares `alone` is of shape `call`: only a call goes in a batch.
+- An `author` of `{"$type":"party"}` names the party with non-empty, well-formed text.
 - Every description is well-formed text.
+
+A host that is given a document it may not register a method from refuses the whole document. How it reports
+that is its own: a refusal of a contract document does not cross the wire, so this version gives it no code and
+no path.
+
+Corpus: `contract/reject-no-contract`, `contract/reject-undeclared-type`, `contract/reject-no-authority`,
+`contract/reject-inline-record`, `contract/reject-presence-keyed-union`, `contract/reject-alone-stream` and
+`contract/reject-author-unnamed` are refused.
 
 ### 3.7 Canonical order
 
@@ -285,8 +327,9 @@ order:
   a union's `cases`, and a tuple's `of`.
 
 A method member that section 3.3 gives a default is not written at that default: `"shape":"call"`,
-`"destination":false`, `"idempotent":false`, `"readPolicy":{"$type":"unstated"}` and
-`"record":{"arguments":false,"result":false}` are left out. Every other member is written.
+`"destination":false`, `"idempotent":false`, `"readPolicy":{"$type":"unstated"}`,
+`"record":{"arguments":false,"result":false}`, `"alone":false` and `"author":{"$type":"unstated"}` are left
+out. Every other member is written.
 
 ### 3.8 Identity
 
@@ -304,7 +347,10 @@ The **identity of a contract** is the pair of its document's identity and its na
 included: any change to any declaration in it is a new identity.
 
 Corpus: `contract/catalogue` is a contract document in canonical text, and the manifest records its identity;
-`contract/catalogue-respelled` is the same declaration in another spelling and has the same identity.
+`contract/catalogue-respelled` is the same declaration in another spelling and has the same identity;
+`contract/catalogue-unstated-written` is the same declaration with `alone` and `author` written at their
+defaults on every method, and has the same identity; `contract/catalogue-declared` declares both, in canonical
+text, and has an identity of its own.
 
 ### 3.9 Names
 
@@ -535,12 +581,14 @@ refused.
 | `{"$type":"nothing"}` | `204` | None. | None. |
 
 The body is the value itself. There is no wrapper object: a string result is a JSON string, an integer result
-a JSON number, a list result a JSON array.
+a JSON number, a list result a JSON array. A method that declares `nothing` has no reply document: its reply is
+the status alone.
 
 A server MUST send `Cache-Control: no-store` with every reply of this binding, successful or not. A method's
 read policy is for the caller's own reuse of an answer and is not expressed to HTTP caches.
 
-Corpus: `reply/get`, `reply/find`, `reply/find-empty`, `reply/count`, `reply/probe`.
+Corpus: `reply/get`, `reply/find`, `reply/find-empty`, `reply/count`, `reply/probe`; `reply/put` is the
+empty reply of a method that declares `nothing`.
 
 ### 5.5 The reply to a call that failed
 
@@ -574,6 +622,16 @@ A host MAY apply its own checks of who the caller is, and its own rate limits, b
 a caller it does not know learns nothing about its routes. It answers such a check with `rejected`, category
 `auth` or `rateLimit`. Nothing else may be reordered.
 
+Each check reads a field's value as HTTP defines it (RFC 9110, section 5.5): the spaces and horizontal tabs HTTP
+allows before and after a field value are not part of it. Removing them is the work of the HTTP layer that parses
+the request, before any check here reads the value, and it removes only those. The checks themselves remove
+nothing more: a value they are handed is read as written, by the rule of the field it is. A schema version
+(section 7.2) or an idempotency key (section 11.4) that still holds white space, at either end or inside, is
+none; a media type is read by its own grammar, which admits white space only around its parameters. A host
+whose HTTP layer hands it the field line as it arrived removes that white space itself, at that layer.
+
+Corpus: `negotiation/field-lines`.
+
 A server of the profile `binary` reads checks 3 and 4 as section 10.5 says, and no other check differently.
 
 ### 5.7 What a caller does with a reply
@@ -584,10 +642,14 @@ A server of the profile `binary` reads checks 3 and 4 as section 10.5 says, and 
    is `decode` with subject `reply` and the refusals it met; an empty body is `InvalidJson` at the empty
    path. For a method that declares `nothing`, the call succeeded and the body is not read.
 3. Status `204`: for a method that declares `nothing`, the call succeeded. For a method that declares a
-   type, the outcome is `decode` with subject `reply` and `InvalidJson` at the empty path.
+   type, the outcome is `decode` with subject `reply` and `InvalidJson` at the empty path, as for a `200`
+   with an empty body.
 4. Any other status: the caller reads the body as an error envelope (section 6.9). If it reads, that envelope
    is the outcome. If it does not, the outcome is `transport` with `status` set to the HTTP status: a reply
    this binding did not write came from something between the two sides.
+
+Corpus: `reply/put` is read as success, as the body of a `204` and of a `200`; `reply/reject-empty` is
+refused, as the body of a `200` and as a `204`.
 
 A caller MAY send a call again when it does not know whether the first ran (`transport`, or `cancelled` by
 the server) only if the method declares `idempotent`. A call it knows did not run (`versionUnsupported`,
@@ -754,10 +816,12 @@ Everything else is strict, with the codes of section 4:
 - A member the case requires that is absent: `MissingField` at that member. One of the wrong JSON kind:
   `WrongKind` at that member.
 - `errors` with no item, `retryAfterSeconds` or `requested` that is not positive, a `status` outside 100 to
-  599, `served` that is empty, not ascending or not positive, a path index below zero: `OutOfRange` at that
-  member.
+  599, `served` that is empty, not ascending or not positive: `OutOfRange` at that member. An item of
+  `served` that is not positive is refused at `served`, the member, since the rule is one about the list.
 - An item of `errors` that is not an object, an item of `served` that is not an integer, and a path item
   that is neither a string nor an integer: `WrongKind` at the item.
+- A path item that is an integer below zero: `OutOfRange` at the item. A path names one place, and the item
+  is the one that cannot name it.
 
 A caller that cannot read an error reply as an envelope does not report that refusal as the outcome: the
 outcome is `transport` (section 5.7).
@@ -766,7 +830,7 @@ Corpus: `error/accept-unknown-member`, `error/accept-respelled` and `error/accep
 are read; `error/reject-not-json`, `error/reject-not-an-object`, `error/reject-missing-case`,
 `error/reject-unknown-case`, `error/reject-missing-member`, `error/reject-unknown-reason`,
 `error/reject-unknown-category`, `error/reject-unknown-code`, `error/reject-no-errors`,
-`error/reject-path-item`, `error/reject-rate-limit-without-retry`, `error/reject-retry-not-positive`,
+`error/reject-path-item`, `error/reject-path-index-negative`, `error/reject-rate-limit-without-retry`, `error/reject-retry-not-positive`,
 `error/reject-status-kind`, `error/reject-status-range`, `error/reject-served-empty`,
 `error/reject-served-item`, `error/reject-errors-item` and `error/reject-served-order` are refused.
 
@@ -916,7 +980,7 @@ directory per **family**:
 
 | Family | Each file is |
 |---|---|
-| `contract` | A contract document. |
+| `contract` | A contract document, or one a host must refuse as one (section 3.6). |
 | `request` | The body of a request: an arguments document, or bytes a server must refuse. |
 | `reply` | The body of a successful reply: a result. |
 | `error` | An error envelope, or bytes a caller must refuse to read as one. |
@@ -930,7 +994,8 @@ A vector file's bytes are the wire document, exactly: nothing is added, and ther
 unless the vector exists to show one. A file of the `binary` family ends in `.cbor` and is bytes. A file of the
 `stream` family ends in `.seq`: it is a sequence of frames (section 12.3), each of which ends in a line feed,
 and holds no carriage return. Every other file ends in `.json` whatever its bytes are, and holds no carriage
-return.
+return. A `reply` vector of a method that declares `nothing` is an empty file: the reply has no document
+(section 5.4).
 
 A `binary` vector of kind `round-trip` is a **pair**: beside the binary document lies the canonical text of
 the same value, in a file of the same name ending in `.json`. The pair is what holds the two encodings to
@@ -938,8 +1003,9 @@ one meaning. `corpus/.gitattributes` is the one file of the corpus that is not a
 that a `.cbor` file and a `.seq` file are not text to be rewritten.
 
 Every `request`, `reply`, `binary`, `batch`, `stream` and `job` vector is of methods of the fixture contract
-`contract/catalogue`. The
-manifest is the only index: a host's harness reads it and never lists the directory.
+`contract/catalogue`. A `contract` vector other than the fixture is a contract of its own, and no vector
+of another family is of its methods. The manifest is the only index: a host's harness reads it and never
+lists the directory.
 
 ### 8.5 The manifest
 
@@ -986,9 +1052,9 @@ and, by family and kind:
 | `method`, `schema` | `stream`, and `job` when `document` is `job` | The method's name, and the schema version of the request that called or started it. |
 | `methods` | `batch`, when `document` is `replies` | The method of each call the reply answers, in order: the types its results are read at, and how many replies there must be. |
 | `json` | `binary`, `round-trip` | The paired text: `file`, relative to `corpus/`, and `sha256`, the digest of its bytes. |
-| `value` | `round-trip`, and `accept` except in `contract` | The value the bytes encode, in the notation below. |
+| `value` | `round-trip`, and `accept` except in `contract` | The value the bytes encode, in the notation below. Absent on a `reply` vector of a method that declares `nothing`, which encodes no value. |
 | `canonical` | `accept` | The id of the `round-trip` or `hash` vector that is the canonical text of the same value. |
-| `expected` | `reject` | `code` and `path`: the refusal of section 4.13. |
+| `expected` | `reject` except in `contract` | `code` and `path`: the refusal of section 4.13. A contract is refused whole, with no code or path (section 3.6). |
 | `status` | `error`, `round-trip` | The default status of a reply that carries the envelope (section 6.8). Absent when only a caller constructs the envelope. |
 
 **The value notation.** A `value` states what a vector's bytes mean without repeating the bytes. A `str`, an
@@ -1019,7 +1085,7 @@ it claims. By kind:
 | `hash` | Computes the identity of the document in the file (section 3.8) and compares it with `identity`. |
 | `round-trip` | Encodes `value` and compares the bytes with the file; and decodes the file, encodes the result, and compares the bytes with the file. |
 | `accept` | Decodes the file, encodes the result, and compares the bytes with the file of the vector `canonical` names. For a `contract` vector: computes the identity and compares it with `identity`. |
-| `reject` | Decodes the file and compares the refusal's code and path with `expected`. A decode that succeeds fails the vector. |
+| `reject` | Decodes the file and compares the refusal's code and path with `expected`. A decode that succeeds fails the vector. For a `contract` vector: reads the file as a contract document, and passes when the host refuses it. |
 | `table` | Reads the file, a canonical JSON array of cases, and runs its rule on every case. |
 
 A `request` vector is decoded and encoded as the arguments document of `method`; a `reply` vector as that
@@ -1031,6 +1097,11 @@ its items at the method's result, or of a watch of a job of `method`, its items 
 `job` vector is decoded and encoded as a job document of a job of `method`, or as a handle document. For a
 `reject` vector of these three families, `expected.path` is the path from the root of the whole file, and
 in a `stream` vector its first step is the frame's position (section 12.4).
+
+A `reply` vector of a method that declares `nothing` has no value to decode. A server writes the reply to a
+call of it as no document, which is the empty file. A caller reads the empty file as the body of a `204` and
+as the body of a `200`, and both are success (section 5.7). A `reply` vector of kind `reject` is read as the
+body of a `200`; when its file is empty, a caller also reads it as a `204`, with the same refusal.
 
 For a `binary` vector of kind `round-trip` the harness also crosses the pair. Where its role writes the
 document, it encodes `value` in both encodings and compares each with its file of the pair. Where its role
@@ -1044,7 +1115,10 @@ request and decodes a reply and an error envelope; a server decodes a request an
 error envelope. A host that has both directions of a document runs both.
 
 The cases of `negotiation/header` are `{"field": <field value>}` with `version` when the value states one
-(section 7.2). The cases of `negotiation/choose` are `{"spoken": [...], "served": [...]}` with `chosen` when
+(section 7.2). The cases of `negotiation/field-lines` are `{"line": <field line>}` with `version` when the
+line states one: the line is a `Fuaran-Rpc-Schema` field line as it arrived, name and colon included. The
+harness removes the spaces and horizontal tabs after the colon and at the end of the line, as HTTP's layer
+does (section 5.6), and nothing else, then reads what is left by section 7.2. The cases of `negotiation/choose` are `{"spoken": [...], "served": [...]}` with `chosen` when
 the two have a version in common (section 7.4). The cases of `negotiation/encoding` are `{"serves": <bool>}`
 with `contentType` and `accept` when the request carries those fields, and either `encoding`, `json` or
 `binary`, or `status`, `415` or `406` (section 10.5); `serves` is whether the server serves the binary
@@ -1513,6 +1587,11 @@ A caller decides which calls travel together. Two rules bound the choice.
 - A batch of one call is a batch, and a server answers it as one. A caller that has one call to send SHOULD
   send it alone (section 5), since a call alone is a request every server of the core profile reads. A
   caller that keeps a method out of batches sends each call of it alone.
+- A caller MUST NOT put a call of a method that declares `alone` (section 3.3) in a batch: it sends each
+  call of it alone, by section 5. Where it sends other calls in a batch at the same moment, the calls it
+  sends alone keep their place among them in what it reports to its own code. A server reads a batch that
+  holds such a call as any other batch, and answers the call in it: the member binds the caller, and a
+  server of `0.3.0` reads no such member.
 
 ## 12 Streams
 
@@ -1755,6 +1834,7 @@ codes of `DecodeCode` in the published `Fuaran.Core.Wire` package.
 | `0.1.0` | The first version: the contract document and its identity, the value encodings, the HTTP binding of a call, the error envelope, version negotiation, and the profile `core`. |
 | `0.2.0` | The profile `binary` (section 10), which was a reserved name: a binary encoding of the arguments document and the result, and how a request asks for it. The corpus gains the family `binary`, the vector `negotiation/encoding`, and the vector members `document` and `json`. No vector of `0.1.0` changed its bytes, and a host that conformed to `core` still does, with one rule of `0.1.0` narrowed: the status `415` is now the status of check 3 of section 5.6 alone (section 6.8), where a host might have sent it for another failure. |
 | `0.3.0` | The profiles `batching` (section 11), `streaming` (section 12) and `jobs` (section 13), which were reserved names: a batch of calls and its reply, the idempotency key and the field `Fuaran-Rpc-Idempotency-Key`, the frames of a stream, a job's handle, its document and its watch. The corpus gains the families `batch`, `stream` and `job` and the vector members `methods` and, on those families, `document`. No vector of `0.2.0` changed its bytes, and a host that conformed to `core` or `binary` still does. One rule of `0.2.0` changed: the field `Fuaran-Rpc-Idempotency-Key`, which a host of `0.2.0` neither sent nor gave meaning, now has the meaning of section 11.4, and a server that keeps no keys still need give it none. |
+| `0.4.0` | Five open points closed, each an addition. A method gains two members of this specification's own, `alone` (section 3.3, section 11.8) and `author` (section 3.3), whose defaults are never written, so a contract that declares neither keeps its identity. A contract whose methods reach a member of the language that changes the wire form (section 3.5), such as an inline record or a union keyed by presence, is not well-formed (section 3.6): `0.3.0` gave such a type no wire form. A path index below zero in an error envelope is refused at the item (section 6.9), which `0.3.0` could be read to place at `path`. Section 5.6 says who removes the white space around a field value. The corpus gains the kind `reject` in the family `contract`, with no `expected`; the reply of a method that declares `nothing`, an empty file with no `value`; and the vectors `negotiation/field-lines` and `error/reject-path-index-negative`. No vector of `0.3.0` changed its bytes, and a host that conformed to a profile of `0.3.0` still does, save in two things: it must now refuse the contracts of section 3.6 it may have read, and read a contract that writes `alone` or `author`, which it may have refused. |
 
 Until `1.0.0` a version may change a rule of an earlier one, and this table says so when it does. From
 `1.0.0`, a change that makes a conforming host stop conforming, or a vector change its bytes, raises the

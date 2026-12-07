@@ -559,3 +559,109 @@ a new family, kind of file or member, which section 8.5 says a harness ignores, 
 of `0.2.0` has the bytes it had, and a host that conformed to `core` or `binary` under `0.2.0` conforms under
 `0.3.0`. The field `Fuaran-Rpc-Idempotency-Key` gained a meaning (D25); a server that keeps no keys still
 gives it none.
+
+## D31. A method's `alone` and `author` are this specification's own members (2026-12-07)
+
+**Decision.** Section 3.3 gains two method members, `alone` and `author`. They are named in this text's own
+vocabulary, not the language's: section 11.8 already said a call is "sent alone" when it is kept out of a
+batch, and `author` answers "whose content is this answer", which is the question as it was put. The language's
+reference does not declare either in this version. A host reads them itself and hands the rest of the document
+to the language. Each has a default that is never written (section 3.7): `"alone":false` and
+`"author":{"$type":"unstated"}`.
+
+**Why.** Both were points a host had to settle outside the contract: a host took a caller's list of methods to
+keep out of batches, and a host's generated code took how far to trust each method's answer as a parameter,
+each because the contract did not say. A fact about a method is declared once, in the method (section 3.3).
+The language's reader refuses a member it does not declare, so a document that writes either member is not one
+a reader built on the reference reads unchanged; the text says so in section 3.1 rather than leave a host to
+find it. Because the defaults are never written, a contract that declares neither member is the document it
+was, byte for byte, and keeps its identity: `contract/catalogue-unstated-written` holds that, and
+`contract/catalogue-declared` holds that a contract that says more is a new identity.
+
+## D32. `alone` binds a caller, and a server answers such a call in a batch as usual (2026-12-07)
+
+**Decision.** A caller of the profile `batching` does not put a call of a method that declares `alone` in a
+batch (section 11.8). A server reads a batch that holds one as any other batch and answers the call. Only a
+method of shape `call` may declare it (section 3.6).
+
+**Why.** A server that refused such a call would refuse batches a caller of `0.3.0` was entitled to send,
+since that caller read no such member: the change would not be an addition. The reasons a method is kept out
+of batches (its effect is one a person approves call by call, or its answer is one a caller wants the moment it
+is ready) are the caller's to act on, and a server loses nothing by answering. A stream or a job never goes in a
+batch, so declaring `alone` on one says nothing and is refused as a mistake.
+
+## D33. `author` says whose content an answer is, and no more (2026-12-07)
+
+**Decision.** `author` is a union of three cases: `unstated` (the default: the contract does not say, and it is
+the host's to say), `host` (the host's own content: what it computed, holds or decided), and `party` with a
+`name` (content a party beyond the host supplied and the host passes on; the name is the host's vocabulary, as
+an authority value is). It does not say how far the content may be trusted.
+
+**Why.** The narrowest meaning that answers the question was chosen. Trust is a judgement a host makes of a
+party, and the same party may be trusted by one host and not by another; whose words the answer carries is a
+fact about the method, the same for every host. The shape mirrors `destination`, which says that what a call is
+given leaves the host: `author` says that what a call answers may have come from beyond it. A party is named
+rather than enumerated because the parties are the host's, as its authority values are. Content that a model
+writes at run time is not declared as a case of its own: which model answers is a fact of the call, not of the
+method, and a host that wants to say so names a party.
+
+## D34. A type the language writes in another wire form is not well-formed for a method (2026-12-07)
+
+**Decision.** Section 3.5 names the members of the language that change how a value of a type is written or
+read: a record's `inline`, a union's `byPresence`, `tagRule` and `transparentCase`, a case's `hosted`, a field's
+and an enumeration's `aliases`, a field's `presence`, and the document's `wire`. A method that reaches a type
+declaring one of them is not well-formed (section 3.6), and "reaches" is defined.
+
+**Why.** Section 4 gives each type one wire form, and these members give some types another, which this text
+never stated. A host built on the language's reference would write such a value one way, and a host built from
+this text alone could not write it at all, so two conforming hosts would disagree on the wire. Refusing the
+contract is the narrowest close: it changes nothing for a contract that uses none of them, and a later version
+may give any of them a wire form as an addition. `contract/reject-inline-record` and
+`contract/reject-presence-keyed-union` are documents the language reads as well-formed and this text refuses.
+
+## D35. A negative path index is refused at the item (2026-12-07)
+
+**Decision.** In an error envelope, a path item that is an integer below zero is `OutOfRange` at the item,
+`["errors", i, "path", j]`. A `served` list with an item that is not positive is still refused at `served`.
+
+**Why.** Section 6.9 listed the negative index among the faults refused "at that member", which could be read
+as the member `path`. The item is what cannot name a place, as an item of the wrong kind is refused at the item;
+the reference reader and the first host already placed it there. `served` is different: its rule is one about
+the list (positive, ascending, one or more), so it stays at the list. `error/reject-path-index-negative` holds
+the item.
+
+## D36. HTTP's layer removes the white space around a field value, and nothing else does (2026-12-07)
+
+**Decision.** Section 5.6 says the spaces and horizontal tabs around a field value are removed by the HTTP layer
+that parses the request (RFC 9110, section 5.5), and that the checks remove nothing more: a value still holding
+white space is read as written, so a schema version or an idempotency key with white space in it is none.
+`negotiation/field-lines` gives field lines as they arrived.
+
+**Why.** Section 7.2 read a value "after HTTP has removed the white space", without saying who removes it, and
+two hosts that each left it to the other would read `' 2'` differently. Placing it in HTTP's layer, and limiting
+it to what HTTP defines as white space, means a check is a function of the value it is handed. A no-break space
+and other white space are part of the value, as HTTP says.
+
+## D37. Refused contracts, and the reply of a method that declares nothing, join the corpus (2026-12-07)
+
+**Decision.** The family `contract` gains the kind `reject`. Such a vector has no `expected`: a host passes it
+when it refuses the document. The reply of a method that declares `nothing` is a `reply` vector of kind
+`round-trip` whose file is empty and which has no `value`; a caller reads it as the body of a `204` and of a
+`200`. `reply/reject-empty` is an empty body where a type is declared, refused with `InvalidJson` at the empty
+path.
+
+**Why.** A refusal of a contract document does not cross the wire, so a code and a path for it would be a
+promise this text has no use for: hosts report it in their own terms. What a harness can hold is that the
+document is refused. The empty reply was stated in section 5.4 and had no vector, so a host that wrote `null`
+or `{}` for it conformed by every test. An empty file is the reply's bytes exactly, which section 8.4 asks of
+every vector; the manifest's check accepts it for a reply with no value, and only for one.
+
+## D38. Version 0.4.0 (2026-12-07)
+
+**Decision.** This is version `0.4.0`.
+
+**Why.** Each of the five points is an addition, which is what the second number is for before `1.0.0` (D14).
+Every vector of `0.3.0` has the bytes it had. A host that conformed to a profile of `0.3.0` conforms under
+`0.4.0` save in two things Appendix B names: it must refuse the contracts of D34 it may have read, and read a
+contract that writes `alone` or `author`, which a reader built on the language's reference refuses until that
+reader declares them.

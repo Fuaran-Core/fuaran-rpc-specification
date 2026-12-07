@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "specification": "Fuaran.RPC",
-  "specificationVersion": "0.3.0",
+  "specificationVersion": "0.4.0",
   "profiles": [
     {
       "name": "core",
@@ -54,6 +54,108 @@
       "description": "The same declaration with white space, members and collections out of canonical order, and one method's defaults written out. It has the identity of contract/catalogue.",
       "canonical": "contract/catalogue",
       "identity": "sha256:57c7ede973b7e24725b66a5520a0a74c19c2e8f4387c27a05ac000d9e63aa382"
+    },
+    {
+      "id": "contract/catalogue-unstated-written",
+      "family": "contract",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.8",
+      "file": "contract/catalogue-unstated-written.json",
+      "sha256": "41932f646907a2fcf801832b82e6162fb3a0bc89a4b1783922474cb86e277b07",
+      "description": "The canonical text of contract/catalogue with alone and author written at their defaults on every method, and nothing else changed. A contract that declares neither keeps its identity.",
+      "canonical": "contract/catalogue",
+      "identity": "sha256:57c7ede973b7e24725b66a5520a0a74c19c2e8f4387c27a05ac000d9e63aa382"
+    },
+    {
+      "id": "contract/catalogue-declared",
+      "family": "contract",
+      "kind": "hash",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.8",
+      "file": "contract/catalogue-declared.json",
+      "sha256": "808af6a4b5e7d9a068e905396cd78d4fcc10e82bd3b3d876120bf597964b8c8d",
+      "description": "The fixture declaration with alone on one call method and an author, the host or a named party, on two others, in canonical text. A declaration that says more has an identity of its own.",
+      "identity": "sha256:808af6a4b5e7d9a068e905396cd78d4fcc10e82bd3b3d876120bf597964b8c8d"
+    },
+    {
+      "id": "contract/reject-no-contract",
+      "family": "contract",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.6",
+      "file": "contract/reject-no-contract.json",
+      "sha256": "c4530374228917755d2e4dce23c04f74052f44cbe83c44c49f0832fa9abc589c",
+      "description": "A document that declares no contract. A host refuses the whole document."
+    },
+    {
+      "id": "contract/reject-undeclared-type",
+      "family": "contract",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.6",
+      "file": "contract/reject-undeclared-type.json",
+      "sha256": "6aad168da9ca3d0544afd56f9b9b23dfa3b0b854e399186d1d7fc323c57a4b95",
+      "description": "A method whose result names a record the document does not declare. A host refuses the whole document."
+    },
+    {
+      "id": "contract/reject-no-authority",
+      "family": "contract",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.6",
+      "file": "contract/reject-no-authority.json",
+      "sha256": "7840d17ab78ad993c1af075f20f88bb7fd32d3b29374a7fdc874cb2fd1ee118b",
+      "description": "A method that declares no authority value. A host refuses the whole document."
+    },
+    {
+      "id": "contract/reject-inline-record",
+      "family": "contract",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.6",
+      "file": "contract/reject-inline-record.json",
+      "sha256": "f6d31fd70d333e755ba20150ab3dea397a8681c8ee04e85690e4199e68fac374",
+      "description": "A method reaches a record declared inline, whose fields the language writes into the object that holds it. This version gives it no wire form. A host refuses the whole document."
+    },
+    {
+      "id": "contract/reject-presence-keyed-union",
+      "family": "contract",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.6",
+      "file": "contract/reject-presence-keyed-union.json",
+      "sha256": "a3a1c8b6422742d1fcbc0f02c0ac7dc8daf7239627caa8ec45e6a8d370c8f8e0",
+      "description": "A method reaches a union whose cases are told apart by which member is present, with no $type. This version gives it no wire form. A host refuses the whole document."
+    },
+    {
+      "id": "contract/reject-alone-stream",
+      "family": "contract",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.6",
+      "file": "contract/reject-alone-stream.json",
+      "sha256": "938f870b8643ea0c0a1fcd8d40d8bb68a21af17b9cadb43a58e34696d376a875",
+      "description": "A method of shape stream that declares alone: only a call goes in a batch. A host refuses the whole document."
+    },
+    {
+      "id": "contract/reject-author-unnamed",
+      "family": "contract",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.6",
+      "file": "contract/reject-author-unnamed.json",
+      "sha256": "0f6e160b4ac27c1924b2503337cd5b64718bf08e8983f1209dabec6d58184b5e",
+      "description": "A party author with an empty name. A host refuses the whole document."
     },
     {
       "id": "request/get",
@@ -1952,6 +2054,36 @@
       "value": "quote \" backslash \\ slash / nul \u0000 tab \t newline \n del  sep   e-acute é astral 😀"
     },
     {
+      "id": "reply/put",
+      "family": "reply",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.4",
+      "file": "reply/put.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "description": "The reply of a method that declares nothing: no document, so the file is empty and there is no value. A server answers 204 with no body; a caller reads it as success, as the body of a 204 and of a 200.",
+      "method": "Catalogue.put",
+      "schema": 2
+    },
+    {
+      "id": "reply/reject-empty",
+      "family": "reply",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "5.7",
+      "file": "reply/reject-empty.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "description": "No body where the method declares a type: as the body of a 200, and as a 204, the caller refuses the reply with InvalidJson at the empty path.",
+      "method": "Catalogue.count",
+      "schema": 1,
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
       "id": "error/refused-unknown-method",
       "family": "error",
       "kind": "round-trip",
@@ -2646,6 +2778,21 @@
       }
     },
     {
+      "id": "error/reject-path-index-negative",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-path-index-negative.json",
+      "sha256": "76efce129040f42462f4f94036d85b5054a091f5ea762004547c64523a1600ab",
+      "description": "A path index below zero: the refusal is at the item, not at path.",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["errors", 0, "path", 1]
+      }
+    },
+    {
       "id": "error/reject-rate-limit-without-retry",
       "family": "error",
       "kind": "reject",
@@ -2775,6 +2922,17 @@
       "file": "negotiation/header.json",
       "sha256": "ce656b184f1af6cda7a83783a806352888eb01b2605454aabee708e7ccac254a",
       "description": "Each case is a field value of the schema header, after HTTP has removed the white space around it, and the version it states. A case without a version states none."
+    },
+    {
+      "id": "negotiation/field-lines",
+      "family": "negotiation",
+      "kind": "table",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.6",
+      "file": "negotiation/field-lines.json",
+      "sha256": "292e6f93bd0ed12ede1f5ac955243b7209a0909c55a2849c9c34abc48b0b08e0",
+      "description": "Each case is a schema field line as it arrived, and the version it states once HTTP's layer has removed the spaces and horizontal tabs around the value, and nothing else. A case without a version states none: other white space is part of the value."
     },
     {
       "id": "negotiation/choose",

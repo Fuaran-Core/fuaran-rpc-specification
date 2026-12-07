@@ -2,9 +2,10 @@
 // exact text. The emitter (emit.mjs) turns these into the bytes under corpus/ and into the manifest.
 // A set or a keyed map is authored OUT of canonical order on purpose, so the order is the emitter's work.
 
-import { Float } from "./canonical.mjs";
+import { Float, canonical } from "./canonical.mjs";
 import { Flt } from "./cbor.mjs";
 import { document } from "./contract.mjs";
+import { canonicalDocument } from "./wire.mjs";
 
 const f = (n) => new Float(n);
 const u = (tag, fields = {}) => ({ case: tag, fields });
@@ -22,6 +23,17 @@ const respelled = structuredClone(document);
   count.record = { arguments: false, result: false };
 }
 
+/** The fixture document with an edit: `edit` is given the methods by id, and the whole document. */
+function variant(edit) {
+  const d = structuredClone(document);
+  edit(Object.fromEntries(d.contracts[0].methods.map((m) => [m.id, m])), d);
+  return d;
+}
+
+/** The canonical fixture with `alone` and `author` written at their defaults on every method. */
+const unstatedWritten = canonicalDocument(document);
+for (const m of unstatedWritten.contracts[0].methods) Object.assign(m, { alone: false, author: { $type: "unstated" } });
+
 const contract = [
   {
     id: "contract/catalogue",
@@ -38,6 +50,63 @@ const contract = [
     description:
       "The same declaration with white space, members and collections out of canonical order, and one method's defaults written out. It has the identity of contract/catalogue.",
   },
+  {
+    id: "contract/catalogue-unstated-written",
+    kind: "accept",
+    clause: "3.8",
+    canonical: "contract/catalogue",
+    text: canonical(unstatedWritten),
+    description:
+      "The canonical text of contract/catalogue with alone and author written at their defaults on every method, and nothing else changed. A contract that declares neither keeps its identity.",
+  },
+  {
+    id: "contract/catalogue-declared",
+    kind: "hash",
+    clause: "3.8",
+    document: variant((ms) => {
+      ms.put.alone = true;
+      ms.get.author = { $type: "host" };
+      ms.find.author = { $type: "party", name: "supplier-feed" };
+    }),
+    description:
+      "The fixture declaration with alone on one call method and an author, the host or a named party, on two others, in canonical text. A declaration that says more has an identity of its own.",
+  },
+  ...[
+    ["no-contract", "no contract", (ms, d) => (d.contracts = []), "A document that declares no contract."],
+    ["undeclared-type", "undeclared type", (ms) => (ms.count.result = { $type: "record", name: "Tally" }), "A method whose result names a record the document does not declare."],
+    ["no-authority", "no authority", (ms) => (ms.count.authority = []), "A method that declares no authority value."],
+    [
+      "inline-record",
+      "wire member",
+      (ms, d) => {
+        d.records.push({ name: "Meta", fields: [{ name: "note", type: { $type: "str" }, optionality: { $type: "required" } }], inline: true });
+        d.records[0].fields.push({ name: "meta", type: { $type: "record", name: "Meta" }, optionality: { $type: "required" } });
+      },
+      "A method reaches a record declared inline, whose fields the language writes into the object that holds it. This version gives it no wire form.",
+    ],
+    [
+      "presence-keyed-union",
+      "wire member",
+      (ms, d) => {
+        const filter = d.unions[0];
+        filter.cases[1] = { tag: "ByTag", fields: [{ name: "tag", type: { $type: "str" }, optionality: { $type: "required" } }] };
+        filter.byPresence = [
+          { case: "ByStatus", key: "status" },
+          { case: "ByTag", key: "tag" },
+        ];
+      },
+      "A method reaches a union whose cases are told apart by which member is present, with no $type. This version gives it no wire form.",
+    ],
+    ["alone-stream", "alone beyond a call", (ms) => (ms.watch.alone = true), "A method of shape stream that declares alone: only a call goes in a batch."],
+    ["author-unnamed", "unnamed author", (ms) => (ms.find.author = { $type: "party", name: "" }), "A party author with an empty name."],
+  ].map(([name, fault, edit, description]) => ({
+    id: `contract/reject-${name}`,
+    kind: "reject",
+    clause: "3.6",
+    fault,
+    document: variant(edit),
+    description: `${description} A host refuses the whole document.`,
+  })),
 ];
 
 // --- request ----------------------------------------------------------------------------------------
@@ -425,6 +494,26 @@ const reply = [
     value: odd,
     description: "A string result: the body is a bare string, escaped as section 2.4 says.",
   },
+  {
+    id: "reply/put",
+    kind: "round-trip",
+    clause: "5.4",
+    method: "Catalogue.put",
+    schema: 2,
+    description:
+      "The reply of a method that declares nothing: no document, so the file is empty and there is no value. A server answers 204 with no body; a caller reads it as success, as the body of a 204 and of a 200.",
+  },
+  {
+    id: "reply/reject-empty",
+    kind: "reject",
+    clause: "5.7",
+    method: "Catalogue.count",
+    schema: 1,
+    text: "",
+    expected: { code: "InvalidJson", path: [] },
+    description:
+      "No body where the method declares a type: as the body of a 200, and as a 204, the caller refuses the reply with InvalidJson at the empty path.",
+  },
 ];
 
 // --- error ------------------------------------------------------------------------------------------
@@ -494,6 +583,7 @@ const error = [
     ["unknown-code", '{"$type":"decode","errors":[{"code":"Bogus","expected":"","message":"","path":[]}],"subject":"arguments"}', "UnknownTag", ["errors", 0, "code"], "A code outside Appendix A."],
     ["no-errors", '{"$type":"decode","errors":[],"subject":"arguments"}', "OutOfRange", ["errors"], "A decode case that reports no error."],
     ["path-item", '{"$type":"decode","errors":[{"code":"WrongKind","expected":"","message":"","path":["a",true]}],"subject":"arguments"}', "WrongKind", ["errors", 0, "path", 1], "A path item that is neither a member name nor an index."],
+    ["path-index-negative", '{"$type":"decode","errors":[{"code":"WrongKind","expected":"","message":"","path":["a",-1]}],"subject":"arguments"}', "OutOfRange", ["errors", 0, "path", 1], "A path index below zero: the refusal is at the item, not at path."],
     ["rate-limit-without-retry", '{"$type":"rejected","category":"rateLimit","message":"slow down"}', "MissingField", ["retryAfterSeconds"], "A rate-limit rejection that does not say when to retry."],
     ["retry-not-positive", '{"$type":"rejected","category":"rateLimit","message":"slow down","retryAfterSeconds":0}', "OutOfRange", ["retryAfterSeconds"], "A retry delay that is not positive."],
     ["status-kind", '{"$type":"transport","message":"no","status":"502"}', "WrongKind", ["status"], "A status written as a string."],
@@ -541,6 +631,27 @@ const negotiation = [
     ],
     description:
       "Each case is a field value of the schema header, after HTTP has removed the white space around it, and the version it states. A case without a version states none.",
+  },
+  {
+    id: "negotiation/field-lines",
+    kind: "table",
+    clause: "5.6",
+    roles: ["server"],
+    cases: [
+      { line: "Fuaran-Rpc-Schema:2", version: 2 },
+      { line: "Fuaran-Rpc-Schema: 2", version: 2 },
+      { line: "Fuaran-Rpc-Schema:   2   ", version: 2 },
+      { line: "Fuaran-Rpc-Schema:\t2\t", version: 2 },
+      { line: "Fuaran-Rpc-Schema: \t 10 \t ", version: 10 },
+      { line: "Fuaran-Rpc-Schema: 2 3" },
+      { line: "Fuaran-Rpc-Schema: 2 " },
+      { line: "Fuaran-Rpc-Schema: 2" },
+      { line: "Fuaran-Rpc-Schema: 　2" },
+      { line: "Fuaran-Rpc-Schema: 2\u000b" },
+      { line: "Fuaran-Rpc-Schema: " },
+    ],
+    description:
+      "Each case is a schema field line as it arrived, and the version it states once HTTP's layer has removed the spaces and horizontal tabs around the value, and nothing else. A case without a version states none: other white space is part of the value.",
   },
   {
     id: "negotiation/choose",

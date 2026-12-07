@@ -23,7 +23,7 @@ const rootAt = args.indexOf("--root");
 const root = rootAt >= 0 ? resolve(args[rootAt + 1]) : resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const corpus = join(root, "corpus");
 
-const SPECIFICATION_VERSION = "0.3.0";
+const SPECIFICATION_VERSION = "0.4.0";
 const MANIFEST_FORMAT = 1;
 
 const doc = wire.canonicalDocument(document);
@@ -69,9 +69,20 @@ const probeText = (change) => {
 /** One vector's bytes and the manifest members that are its family's own. */
 const builders = {
   contract(v) {
+    const faultsOf = (bytes) => wire.contractFaults(wire.plain(wire.read(bytes)));
+    if (v.kind === "reject") {
+      // A refused document is refused for one rule of section 3.6, and for no other this reference checks.
+      const bytes = utf8(canonical(wire.canonicalDocument(v.document)));
+      const faults = faultsOf(bytes);
+      check(v.id, faults.length === 1 && faults[0] === v.fault, `has the faults ${JSON.stringify(faults)}, not '${v.fault}' alone`);
+      return { bytes, extra: {} };
+    }
     if (v.kind === "hash") {
-      const bytes = utf8(canonical(doc));
+      const bytes = utf8(canonical(v.document ? wire.canonicalDocument(v.document) : doc));
       check(v.id, same(documentText(bytes), bytes), "the canonical document does not re-read to itself");
+      check(v.id, faultsOf(bytes).length === 0, `is not well-formed: ${faultsOf(bytes).join(", ")}`);
+      if (v.document)
+        check(v.id, digest(bytes) !== digest(bytesOf("contract/catalogue")), "has the identity of contract/catalogue");
       return { bytes, extra: { identity: digest(bytes) } };
     }
     const bytes = utf8(v.text);
@@ -113,10 +124,22 @@ const builders = {
   reply(v) {
     const method = wire.methodOf(doc, v.method);
     check(v.id, method?.serves.includes(v.schema), `${v.method} does not serve version ${v.schema}`);
+    const extra = { method: v.method, schema: v.schema };
+    if (v.kind === "reject") {
+      const bytes = utf8(v.text);
+      check(v.id, method.result.$type !== "nothing", "a method that declares nothing has no reply to refuse");
+      refusedAs(v.id, () => wire.decode(doc, method.result, wire.read(bytes)), v.expected);
+      return { bytes, extra: { ...extra, expected: v.expected } };
+    }
+    if (method.result.$type === "nothing") {
+      // Section 5.4: no reply document, so the file is empty and there is no value.
+      check(v.id, v.value === undefined, "a method that declares nothing encodes no value");
+      return { bytes: Buffer.alloc(0), extra };
+    }
     const bytes = utf8(canonical(wire.encode(doc, method.result, v.value)));
     const back = wire.decode(doc, method.result, wire.read(bytes));
     check(v.id, same(utf8(canonical(wire.encode(doc, method.result, back))), bytes), "does not round-trip");
-    return { bytes, extra: { method: v.method, schema: v.schema, value: v.value } };
+    return { bytes, extra: { ...extra, value: v.value } };
   },
 
   error(v) {
@@ -142,6 +165,8 @@ const builders = {
     for (const c of v.cases)
       if ("field" in c)
         check(v.id, wire.schemaOf(c.field) === c.version, `'${c.field}' does not state ${c.version ?? "no version"}`);
+      else if ("line" in c)
+        check(v.id, wire.schemaOfLine(c.line) === c.version, `${JSON.stringify(c.line)} does not state ${c.version ?? "no version"}`);
       else if ("serves" in c) {
         const { encoding, status } = wire.encodingOf(c);
         check(v.id, encoding === c.encoding && status === c.status, `${JSON.stringify(c)} is answered ${encoding ?? status}`);
@@ -289,7 +314,7 @@ function probeBinary(change) {
 function rolesOf(family, v) {
   if (v.roles) return v.roles;
   if (family === "request" && v.kind !== "round-trip") return ["server"];
-  if (family === "error" && v.kind !== "round-trip") return ["caller"];
+  if (["error", "reply"].includes(family) && v.kind !== "round-trip") return ["caller"];
   return ["caller", "server"];
 }
 
