@@ -572,6 +572,8 @@ A host MAY apply its own checks of who the caller is, and its own rate limits, b
 a caller it does not know learns nothing about its routes. It answers such a check with `rejected`, category
 `auth` or `rateLimit`. Nothing else may be reordered.
 
+A server of the profile `binary` reads checks 3 and 4 as section 10.5 says, and no other check differently.
+
 ### 5.7 What a caller does with a reply
 
 1. No HTTP response arrived (the connection failed, or the caller's own time limit passed): the outcome is
@@ -998,10 +1000,12 @@ A `request` vector is decoded and encoded as the arguments document of `method`;
 method's result; an `error` vector as an error envelope. A `binary` vector is decoded and encoded, in the
 binary encoding, as what `document` names: the arguments document of `method`, or its result.
 
-For a `binary` vector of kind `round-trip` the harness also crosses the pair, in both directions: it decodes
-the binary file and writes the canonical text of what it read, which is the paired file byte for byte; and
-it decodes the paired file and writes the binary document, which is the binary file byte for byte. A host
-that passes holds one value for the two files.
+For a `binary` vector of kind `round-trip` the harness also crosses the pair. Where its role writes the
+document, it encodes `value` in both encodings and compares each with its file of the pair. Where its role
+reads the document, it decodes the binary file and writes the canonical text of what it read, which is the
+paired file byte for byte. A host that has both directions also decodes the paired file and writes the
+binary document, which is the binary file byte for byte. A host that passes holds one value for the two
+files.
 
 For a `round-trip` vector a role runs at least the direction it performs on the wire: a caller encodes a
 request and decodes a reply and an error envelope; a server decodes a request and encodes a reply and an
