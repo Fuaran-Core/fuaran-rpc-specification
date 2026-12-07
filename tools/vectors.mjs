@@ -451,7 +451,7 @@ const error = [
     ["6.6", "version-unsupported", u("versionUnsupported", { requested: 3, served: [1, 2] }), "The request stated a version the method does not serve."],
     ["6.6", "version-unsupported-unstated", u("versionUnsupported", { served: [2] }), "The request stated no version the server could read."],
     ["6.7", "cancelled", u("cancelled"), "The server abandoned the call."],
-    ["6.7", "declined", u("declined", { message: "the caller chose not to send the item's price to the store" }), "A party asked to consent to the call said no."],
+    ["6.7", "declined", u("declined", { message: "an item with id i-1 is already in the catalogue" }), "The method ran and answered an error of its own, in its own words, which the host passes on unclassified."],
   ].map(([clause, name, value, description]) => ({ id: `error/${name}`, kind: "round-trip", clause, value, description })),
   ...[
     ["6.3", "decode-reply", u("decode", { subject: "reply", errors: [entry("MissingField", ["price"], "a member 'price'", "missing member: price")] }), "The caller could not read a reply."],
@@ -463,7 +463,7 @@ const error = [
     kind: "accept",
     clause: "6.9",
     canonical: "error/declined",
-    text: '{"$type":"declined","detail":{"asked":["price"],"at":"2026-01-01"},"message":"the caller chose not to send the item\'s price to the store","trace":"7f3a"}',
+    text: '{"$type":"declined","detail":{"existing":["i-1"],"at":"2026-01-01"},"message":"an item with id i-1 is already in the catalogue","trace":"7f3a"}',
     description: "Members this version does not define are ignored, whatever they hold.",
   },
   {

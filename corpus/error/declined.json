@@ -1,1 +1,1 @@
-{"$type":"declined","message":"the caller chose not to send the item's price to the store"}
+{"$type":"declined","message":"an item with id i-1 is already in the catalogue"}

@@ -2371,13 +2371,13 @@
       "roles": ["caller", "server"],
       "clause": "6.7",
       "file": "error/declined.json",
-      "sha256": "7a9aaebf669b53516dff0bde7f4c51a9f40e45cfb1f0120d21e0596b70059652",
-      "description": "A party asked to consent to the call said no.",
+      "sha256": "ef4cdac6bb8645fbbe5fa3e2afceb4a75e378f2d48d2f1ec7e5c5cf86bf2fdec",
+      "description": "The method ran and answered an error of its own, in its own words, which the host passes on unclassified.",
       "status": 422,
       "value": {
         "case": "declined",
         "fields": {
-          "message": "the caller chose not to send the item's price to the store"
+          "message": "an item with id i-1 is already in the catalogue"
         }
       }
     },
@@ -2431,13 +2431,13 @@
       "roles": ["caller"],
       "clause": "6.9",
       "file": "error/accept-unknown-member.json",
-      "sha256": "87cbeb3be52838ab9fe9d5d949e4d12733edebc7448c155b7d742999639108bf",
+      "sha256": "a332b2e62480f3d8d80903b866408c4177ec814b05079b0a647cdc68813a4d3d",
       "description": "Members this version does not define are ignored, whatever they hold.",
       "canonical": "error/declined",
       "value": {
         "case": "declined",
         "fields": {
-          "message": "the caller chose not to send the item's price to the store"
+          "message": "an item with id i-1 is already in the catalogue"
         }
       }
     },

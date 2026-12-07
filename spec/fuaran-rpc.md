@@ -562,9 +562,9 @@ first check that fails:
 6. The body is within the size the host reads. If not: `decode`, subject `arguments`, one error with the code
    `LimitExceeded` at the empty path, status `413`.
 7. The body is read as the method's arguments document (section 5.3). If not: `decode`, subject `arguments`.
-8. The call is admitted and run: the caller's authority, the host's policy, any approval or consent the call
-   needs, the method's rate limit, and the method itself. Each can fail the call with the case section 6
-   gives it.
+8. The call is admitted and run: the caller's authority, the host's policy, any approval the call needs,
+   the method's rate limit, and the method itself. Each can fail the call with the case section 6 gives
+   it.
 
 A host MAY apply its own checks of who the caller is, and its own rate limits, before any of these, so that
 a caller it does not know learns nothing about its routes. It answers such a check with `rejected`, category
@@ -599,11 +599,11 @@ this section does not define.
 |---|---|---|
 | `refused` | The call was not admitted. | `message`, `reason` |
 | `decode` | A document could not be read. | `errors`, `subject` |
-| `rejected` | The method, or the host on its behalf, turned the call down. | `category`, `message`, and `retryAfterSeconds` on one category |
+| `rejected` | The method, or the host on its behalf, turned the call down, for a reason one of six categories names. | `category`, `message`, and `retryAfterSeconds` on one category |
 | `transport` | A party could not be reached, or did not answer in this binding. | `message`, and optionally `status` |
 | `versionUnsupported` | The request's schema version is not served. | `served`, and optionally `requested` |
 | `cancelled` | The call was abandoned before it finished. | None. |
-| `declined` | A party whose consent the call needed said no. | `message` |
+| `declined` | The method ran and answered an error of its own, which no category names. | `message` |
 
 Every `message` is a JSON string for a person. It is always written and may be empty: a host need not say
 why. Members are written in the order of section 2.3, so `$type` is first.
@@ -655,6 +655,11 @@ Corpus: `error/decode-arguments`, `error/decode-arguments-path`, `error/decode-a
 | `rateLimit` | The caller is over a rate limit. `retryAfterSeconds` is a positive integer: the seconds after which a call may succeed. It is always written on this category and never on another. |
 | `system` | The host failed. The fault is not the caller's. |
 
+A category is assigned by whoever knows it: the host for what the host decides (`auth`, `rateLimit`,
+`system`, and the requests that are not of this binding), the method for what the method decides. A failure
+the method can classify is `rejected` under that category. A failure of the method's own that it does not
+classify is not `rejected` under `user` by default: it is `declined` (section 6.7).
+
 Corpus: `error/rejected-user`, `error/rejected-validation`, `error/rejected-auth`, `error/rejected-not-found`,
 `error/rejected-rate-limit`, `error/rejected-system`.
 
@@ -683,9 +688,20 @@ Corpus: `error/version-unsupported`, `error/version-unsupported-unstated`.
 it when it abandons a call it had begun, for a reason that is not the call's own failure: it is shutting
 down, or its own time limit passed.
 
-`{"$type":"declined","message":M}` says that a party who had to consent to the call, having been asked, said
-no. It differs from `refused` with reason `approval` in who was asked: an approval is the host's rule or the
-host's approver; consent is that of someone the call acts for or discloses to.
+`{"$type":"declined","message":M}` is the method's own refusal. The call was admitted, the method ran, and
+it answered an error of its own instead of a result: `M` is that error, in the method's words, and the host
+passes it on without classifying it. Any method may be answered this way; nothing in its declaration has to
+say so.
+
+It exists so that a call has one outcome, one level deep: a result, or one error of this envelope. A method
+whose own answer is "a value, or my own error" does not wrap that choice inside its result type. The value
+is the result, and the error is `declined`.
+
+`declined` differs from `rejected` in what it carries. `rejected` carries a category of the closed set,
+assigned by the host or by the method, and a caller may act on the category. `declined` carries only the
+method's message, for an error of the method's that has no category: a caller can show it, and decides
+nothing on its text. It differs from `refused` in when it happens: a refused call was never run, and a
+declined one was.
 
 Corpus: `error/cancelled`, `error/declined`.
 

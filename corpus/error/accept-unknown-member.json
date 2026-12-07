@@ -1,1 +1,1 @@
-{"$type":"declined","detail":{"asked":["price"],"at":"2026-01-01"},"message":"the caller chose not to send the item's price to the store","trace":"7f3a"}
+{"$type":"declined","detail":{"existing":["i-1"],"at":"2026-01-01"},"message":"an item with id i-1 is already in the catalogue","trace":"7f3a"}

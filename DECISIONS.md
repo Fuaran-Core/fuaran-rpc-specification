@@ -98,6 +98,21 @@ of a contract stay strict (section 4.7): there the declaration, not this text, s
 anything runs; the other is the method's own answer about its data. A caller retries, reports and caches
 them differently, and merging them would make it guess from a message.
 
+**Why `declined` stands beside `rejected`.** A method often has an error of its own to give: its answer is
+a value, or its own message saying why not. Without a case for that, the error has to travel inside the
+result type, and every caller then unwraps two levels: did the call fail, and if not, did the method. With
+`declined` the method's own error is one of the seven ways a call fails, and a call's outcome is one level
+deep. It is not folded into `rejected` because `rejected` promises a category a caller may act on, and the
+method's unclassified error has none: giving it `user` by default would make that category mean "anything a
+method said", and a caller could no longer trust it. A method that can classify its failure uses `rejected`;
+one that cannot, or need not, uses `declined` (sections 6.4 and 6.7).
+
+**Why `declined` is answered `422` by default.** The request was well-formed and was read, and the method
+could not do what it asked: that is what `422` says, and it is the status `rejected` under `validation`
+already has, its nearest neighbour. It is not a `5xx`, because nothing says the host failed (that is
+`rejected` under `system`), and not `400`, which this binding keeps for a request that could not be read or
+that the method turned down under `user`. The status decides nothing in any case (D6).
+
 **Why the decode entry is exactly `{code, expected, message, path}`.** It is the object the published
 reference decoder already writes for a refusal. A host built on that decoder sends what it has, with no
 mapping to get wrong.
