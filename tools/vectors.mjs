@@ -237,7 +237,7 @@ const request = [
     method: "Catalogue.probe",
     schema: 1,
     canonical: "request/probe",
-    text: '{"amount":"12.25","at":"09:30:00.5","big":"9007199254740993","blob":"AQID","byDay":[[1,"a"],[10,"j"],[2,"b"]],"count":-7,"flag":true,"names":{"a":"x","b":"y"},"pair":["x",2],"ratio":1.0e-1,"status":"Open","tags":["a","b"],"wait":"90s"}',
+    probe: { ratio: "1.0e-1" },
     description: "A float in a spelling that is not the canonical one.",
   },
 
@@ -267,7 +267,7 @@ const request = [
     clause: "2.6",
     method: "Catalogue.probe",
     schema: 1,
-    text: '{"amount":"12.25","at":"09:30:00.5","big":"9007199254740993","blob":"AQID","byDay":[],"count":-7,"flag":true,"names":{},"pair":["x",2],"ratio":100000000000000000,"status":"Open","tags":[],"wait":"90s"}',
+    probe: { ratio: "100000000000000000" },
     expected: { code: "InvalidJson", path: [] },
     description: "An integer token past 2^53 that is not the canonical text of a float: 10^17 is written 1E+17.",
   },
@@ -301,7 +301,8 @@ const request = [
     description,
   })),
 
-  // Refusals of a value (section 4): one fault each, inside an otherwise canonical document.
+  // Refusals of a value (section 4): one fault each, inside an otherwise canonical document. `probe`
+  // names the one member of request/probe that changes, and the wire text it changes to.
   ...[
     ["4.2", "int-fraction", { count: "7.0" }, "WrongKind", ["count"], "A number with a fraction where an int is declared, though its value is integral."],
     ["4.2", "int-range", { count: "2147483648" }, "WrongKind", ["count"], "An integer token outside the 32-bit range is not an int."],
@@ -562,20 +563,3 @@ const negotiation = [
 ];
 
 export const families = { contract, request, reply, error, negotiation };
-
-/** The canonical probe document's members, as wire text, for a reject vector that changes one. */
-export const probeMembers = {
-  amount: '"12.25"',
-  at: '"09:30:00.5"',
-  big: '"9007199254740993"',
-  blob: '"AQID"',
-  byDay: '[[1,"a"],[10,"j"],[2,"b"]]',
-  count: "-7",
-  flag: "true",
-  names: '{"a":"x","b":"y"}',
-  pair: '["x",2]',
-  ratio: "0.1",
-  status: '"Open"',
-  tags: '["a","b"]',
-  wait: '"90s"',
-};

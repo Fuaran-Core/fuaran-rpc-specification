@@ -12,7 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Float, canonical, digest, floatText, sha256Hex } from "./canonical.mjs";
 import { document } from "./contract.mjs";
-import { families, probeMembers } from "./vectors.mjs";
+import { families } from "./vectors.mjs";
 import * as wire from "./wire.mjs";
 
 const args = process.argv.slice(2);
@@ -54,13 +54,15 @@ const refusedAs = (id, run, expected) => {
 };
 
 const documentText = (bytes) => utf8(canonical(wire.canonicalDocument(wire.plain(wire.read(bytes)))));
-const probeText = (change) => {
-  const members = { ...probeMembers, ...change };
-  return "{" + Object.keys(members).sort().map((k) => `${JSON.stringify(k)}:${members[k]}`).join(",") + "}";
-};
-
 const built = new Map(); // id -> { bytes, vector }
 const bytesOf = (id) => built.get(id)?.bytes;
+
+/** The canonical probe document with the wire text of some members replaced: one fault, nothing else. */
+const probeText = (change) => {
+  const whole = wire.plain(wire.read(bytesOf("request/probe")));
+  const members = { ...Object.fromEntries(Object.entries(whole).map(([k, v]) => [k, canonical(v)])), ...change };
+  return "{" + Object.keys(members).sort().map((k) => `${JSON.stringify(k)}:${members[k]}`).join(",") + "}";
+};
 
 /** One vector's bytes and the manifest members that are its family's own. */
 const builders = {

@@ -749,7 +749,7 @@
       "roles": ["server"],
       "clause": "2.6",
       "file": "request/reject-integer-past-2-53.json",
-      "sha256": "0473c7836581d6160d5bf191c47e8042a34be942d5c7273e4b04cf3d39e8d413",
+      "sha256": "d7c2e03eaea39c802962b6c0d560e22fe8f92a2a457e9f1519b098a920a1b4ad",
       "description": "An integer token past 2^53 that is not the canonical text of a float: 10^17 is written 1E+17.",
       "method": "Catalogue.probe",
       "schema": 1,
