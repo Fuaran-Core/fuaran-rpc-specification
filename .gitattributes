@@ -1,0 +1,3 @@
+# A fixture file's bytes are the wire document, and the manifest records a digest of those bytes.
+# Pin LF so that a checkout on any OS reads the bytes the manifest describes.
+* text eol=lf
