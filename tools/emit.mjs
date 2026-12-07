@@ -15,6 +15,7 @@ import { document } from "./contract.mjs";
 import { families } from "./vectors.mjs";
 import * as cbor from "./cbor.mjs";
 import * as wire from "./wire.mjs";
+import * as profiles from "./profiles.mjs";
 
 const args = process.argv.slice(2);
 const write = args.includes("--write");
@@ -22,7 +23,7 @@ const rootAt = args.indexOf("--root");
 const root = rootAt >= 0 ? resolve(args[rootAt + 1]) : resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const corpus = join(root, "corpus");
 
-const SPECIFICATION_VERSION = "0.2.0";
+const SPECIFICATION_VERSION = "0.3.0";
 const MANIFEST_FORMAT = 1;
 
 const doc = wire.canonicalDocument(document);
@@ -197,6 +198,79 @@ const builders = {
   },
 };
 
+/** A model as canonical text, to compare two models of one value. */
+const sameModel = (a, b) => canonical(plainModel(a)) === canonical(plainModel(b));
+const plainModel = (v) =>
+  v instanceof Float || typeof v !== "object" || v === null
+    ? v
+    : Array.isArray(v)
+      ? v.map(plainModel)
+      : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plainModel(x)]));
+
+/** The round trip and the refusals shared by the three profiles' documents: `codec` writes and reads one. */
+function documentVector(v, codec, extra) {
+  if (v.kind === "round-trip") {
+    const bytes = codec.write(v.value);
+    const back = refusalOf(() => codec.read(bytes));
+    check(v.id, !back, `the reference reader refuses what the reference writer wrote (${back?.message})`);
+    if (!back) {
+      check(v.id, same(codec.write(codec.read(bytes)), bytes), "does not decode and re-encode to itself");
+    }
+    return { bytes, extra: { ...extra, value: v.value } };
+  }
+  const bytes = utf8(v.text);
+  refusedAs(v.id, () => codec.read(bytes), v.expected);
+  return { bytes, extra: { ...extra, expected: v.expected } };
+}
+
+Object.assign(builders, {
+  batch(v) {
+    if (v.kind === "table") {
+      for (const c of v.cases) {
+        const [call] = profiles.readBatch(utf8(canonical({ calls: [c.call] })));
+        const got = profiles.answerCall(doc, call);
+        const want = "arguments" in c ? { arguments: c.arguments } : { error: c.error };
+        check(v.id, sameModel(got, want), `${JSON.stringify(c.call)} is answered ${JSON.stringify(plainModel(got))}`);
+      }
+      return { bytes: utf8(canonical(v.cases)), extra: {} };
+    }
+    if (v.document === "batch")
+      return documentVector(
+        v,
+        { write: (m) => profiles.encodeBatch(doc, m), read: (b) => profiles.decodeBatch(doc, b) },
+        { document: v.document },
+      );
+    check(v.id, v.document === "replies", "a batch vector is of a batch or of a batch reply");
+    return documentVector(
+      v,
+      { write: (m) => profiles.encodeReplies(doc, v.methods, m), read: (b) => profiles.decodeReplies(doc, v.methods, b) },
+      { document: v.document, methods: v.methods },
+    );
+  },
+
+  stream(v) {
+    const method = wire.methodOf(doc, v.method);
+    check(v.id, method?.serves.includes(v.schema), `${v.method} does not serve version ${v.schema}`);
+    const shape = v.document === "watch" ? "job" : "stream";
+    check(v.id, method?.shape === shape, `${v.method} is not of shape ${shape}`);
+    const codec = v.document === "watch" ? profiles.watchOf(doc, method) : profiles.streamOf(doc, method);
+    const frames = { write: (m) => codec.write(m), read: (b) => codec.read(b) };
+    return documentVector(v, frames, { document: v.document, method: v.method, schema: v.schema });
+  },
+
+  job(v) {
+    if (v.document === "handle")
+      return documentVector(v, { write: profiles.encodeHandle, read: profiles.decodeHandle }, { document: v.document });
+    const method = wire.methodOf(doc, v.method);
+    check(v.id, method?.shape === "job" && method.serves.includes(v.schema), `${v.method} is no job served at ${v.schema}`);
+    return documentVector(
+      v,
+      { write: (m) => profiles.encodeJob(doc, method, m), read: (b) => profiles.decodeJob(doc, method, b) },
+      { document: v.document, method: v.method, schema: v.schema },
+    );
+  },
+});
+
 const argumentsType = (method) => ({ $type: "arguments", fields: method.arguments });
 
 /** A part of a document that exists to be refused: `{ hex }` is bytes as they are, anything else an item. */
@@ -242,6 +316,7 @@ for (const [item, hex] of published) {
   check(id, !refusal && same(cbor.writeItem(cbor.readItem(Buffer.from(hex, "hex"))), written), "does not read back to itself");
 }
 
+const PROFILE_OF = { binary: "binary", batch: "batching", stream: "streaming", job: "jobs" };
 const entries = [];
 for (const [family, vectors] of Object.entries(families)) {
   for (const v of vectors) {
@@ -249,14 +324,14 @@ for (const [family, vectors] of Object.entries(families)) {
     check(v.id, !built.has(v.id), "an id is used once");
     const { bytes, json, extra } = builders[family](v);
     // A binary document is a `.cbor` file; the canonical text it is paired with is the `.json` file beside it.
-    const file = family === "binary" ? `${v.id}.cbor` : `${v.id}.json`;
+    const file = `${v.id}.${{ binary: "cbor", stream: "seq" }[family] ?? "json"}`;
     built.set(v.id, { bytes, vector: v, file });
     if (json) built.set(`${v.id} (text)`, { bytes: json, file: `${v.id}.json` });
     entries.push({
       id: v.id,
       family,
       kind: v.kind,
-      profile: v.profile ?? (family === "binary" ? "binary" : "core"),
+      profile: v.profile ?? PROFILE_OF[family] ?? "core",
       roles: rolesOf(family, v),
       clause: v.clause,
       file,
@@ -292,6 +367,9 @@ const manifest = {
   profiles: [
     { name: "core", roles: ["caller", "server"] },
     { name: "binary", roles: ["caller", "server"] },
+    { name: "batching", roles: ["caller", "server"] },
+    { name: "streaming", roles: ["caller", "server"] },
+    { name: "jobs", roles: ["caller", "server"] },
   ],
   contract: {
     vector: "contract/catalogue",

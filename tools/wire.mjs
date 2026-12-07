@@ -204,7 +204,7 @@ export function read(bytes) {
 // union as {case, fields}, a list or a tuple as an array, a set as an array in any order, a map as an
 // object, a keyed map as an array of pairs in any order.
 
-const kindOf = (n) =>
+export const kindOf = (n) =>
   typeof n === "string"
     ? "string"
     : typeof n === "boolean"
@@ -215,7 +215,7 @@ const kindOf = (n) =>
           ? "array"
           : "object";
 
-const want = (n, kind, path) => {
+export const want = (n, kind, path) => {
   if (kindOf(n) !== kind) refuse("WrongKind", path, kind, `expected ${kind}, got ${kindOf(n)}`);
 };
 
@@ -507,11 +507,14 @@ const inside = (constraint, v) => {
 };
 
 /** The canonical bytes of a method's arguments document, from a model keyed by argument name. */
-export function encodeArguments(doc, method, v) {
+export const encodeArguments = (doc, method, v) => Buffer.from(canonical(argumentsValue(doc, method, v)), "utf8");
+
+/** A method's arguments document as a JSON value, to stand alone or inside a batch (section 11.2). */
+export function argumentsValue(doc, method, v) {
   for (const a of method.arguments)
     if (a.constraint && Object.hasOwn(v, a.name) && !inside(a.constraint, v[a.name]))
       throw new Error(`argument '${a.name}' is outside its constraint`);
-  return Buffer.from(canonical(encodeMembers(doc, method.arguments, v)), "utf8");
+  return encodeMembers(doc, method.arguments, v);
 }
 
 /** The model of an arguments document from its bytes, or a `Refusal` at a path inside it. */
@@ -552,7 +555,10 @@ const positive = (n) => Number.isInteger(n) && n >= 1 && n <= 2147483647;
 const ascendingVersions = (xs) => xs.length > 0 && xs.every((x, i) => positive(x) && (i === 0 || xs[i - 1] < x));
 
 /** The canonical bytes of an error envelope. Throws on a model that is no envelope. */
-export function encodeError({ case: tag, fields: f = {} }) {
+export const encodeError = (model) => Buffer.from(canonical(errorValue(model)), "utf8");
+
+/** An error envelope as a JSON value, to stand alone or inside another document. Throws on no envelope. */
+export function errorValue({ case: tag, fields: f = {} }) {
   const must = (ok, what) => {
     if (!ok) throw new Error(`not an envelope: ${what}`);
   };
@@ -611,13 +617,15 @@ export function encodeError({ case: tag, fields: f = {} }) {
     default:
       must(false, `a case of the closed set, not '${tag}'`);
   }
-  return Buffer.from(canonical({ $type: tag, ...f }), "utf8");
+  return { $type: tag, ...f };
 }
 
 /** The model of an error envelope from its bytes (section 6.9): a member it does not know is ignored. */
-export function decodeError(bytes) {
-  const n = read(bytes);
-  want(n, "object", []);
+export const decodeError = (bytes) => errorOf(read(bytes));
+
+/** The same, from what the reader read, at `base`: the path of the envelope inside a larger document. */
+export function errorOf(n, base = []) {
+  want(n, "object", base);
   const member = (obj, path, name, kind, required = true) => {
     const v = obj.get(name);
     if (v === undefined) {
@@ -638,15 +646,15 @@ export function decodeError(bytes) {
   };
   const drop = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
-  const tag = oneOf(n, [], "$type", CASES);
+  const tag = oneOf(n, base, "$type", CASES);
   switch (tag) {
     case "refused":
-      return { case: tag, fields: { message: member(n, [], "message", "string"), reason: oneOf(n, [], "reason", REASONS) } };
+      return { case: tag, fields: { message: member(n, base, "message", "string"), reason: oneOf(n, base, "reason", REASONS) } };
     case "decode": {
-      const errors = member(n, [], "errors", "array");
-      if (errors.length === 0) refuse("OutOfRange", ["errors"], "one error or more", "an empty array");
+      const errors = member(n, base, "errors", "array");
+      if (errors.length === 0) refuse("OutOfRange", [...base, "errors"], "one error or more", "an empty array");
       const each = errors.map((e, i) => {
-        const at = ["errors", i];
+        const at = [...base, "errors", i];
         want(e, "object", at);
         const path = member(e, at, "path", "array").map((p, j) => {
           if (typeof p === "string") return p;
@@ -661,37 +669,37 @@ export function decodeError(bytes) {
           path,
         };
       });
-      return { case: tag, fields: { errors: each, subject: oneOf(n, [], "subject", SUBJECTS) } };
+      return { case: tag, fields: { errors: each, subject: oneOf(n, base, "subject", SUBJECTS) } };
     }
     case "rejected": {
-      const category = oneOf(n, [], "category", CATEGORIES);
+      const category = oneOf(n, base, "category", CATEGORIES);
       const limited = category === "rateLimit";
       const retry = limited
-        ? ranged(member(n, [], "retryAfterSeconds", "int"), ["retryAfterSeconds"], positive, "a positive integer")
+        ? ranged(member(n, base, "retryAfterSeconds", "int"), [...base, "retryAfterSeconds"], positive, "a positive integer")
         : undefined; // on another category the member is not this envelope's, and is ignored
       return {
         case: tag,
-        fields: drop({ category, message: member(n, [], "message", "string"), retryAfterSeconds: retry }),
+        fields: drop({ category, message: member(n, base, "message", "string"), retryAfterSeconds: retry }),
       };
     }
     case "transport":
       return {
         case: tag,
         fields: drop({
-          message: member(n, [], "message", "string"),
-          status: ranged(member(n, [], "status", "int", false), ["status"], (x) => x >= 100 && x <= 599, "a status of 100 to 599"),
+          message: member(n, base, "message", "string"),
+          status: ranged(member(n, base, "status", "int", false), [...base, "status"], (x) => x >= 100 && x <= 599, "a status of 100 to 599"),
         }),
       };
     case "versionUnsupported": {
-      const served = member(n, [], "served", "array").map((x, i) => {
-        want(x, "int", ["served", i]);
+      const served = member(n, base, "served", "array").map((x, i) => {
+        want(x, "int", [...base, "served", i]);
         return x.value;
       });
-      ranged(served, ["served"], ascendingVersions, "positive versions, ascending, one or more");
+      ranged(served, [...base, "served"], ascendingVersions, "positive versions, ascending, one or more");
       return {
         case: tag,
         fields: drop({
-          requested: ranged(member(n, [], "requested", "int", false), ["requested"], positive, "a positive integer"),
+          requested: ranged(member(n, base, "requested", "int", false), [...base, "requested"], positive, "a positive integer"),
           served,
         }),
       };
@@ -699,7 +707,7 @@ export function decodeError(bytes) {
     case "cancelled":
       return { case: tag, fields: {} };
     case "declined":
-      return { case: tag, fields: { message: member(n, [], "message", "string") } };
+      return { case: tag, fields: { message: member(n, base, "message", "string") } };
   }
 }
 

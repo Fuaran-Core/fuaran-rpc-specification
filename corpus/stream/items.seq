@@ -1,0 +1,3 @@
+{"$type":"item","id":0,"value":{"id":"i-1","label":"Boots","price":"12.5","status":"Open","tags":["new","sale"]}}
+{"$type":"item","id":1,"value":{"id":"i-2","price":"0","status":"Closed","tags":[]}}
+{"$type":"end","id":2}

@@ -1,2 +1,4 @@
 # A binary document is bytes, not text: a checkout must never rewrite a line ending inside one.
 *.cbor -text
+# A stream is frames, each ending in a line feed: a checkout must never rewrite one either.
+*.seq -text

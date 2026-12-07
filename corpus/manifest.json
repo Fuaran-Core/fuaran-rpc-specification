@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "specification": "Fuaran.RPC",
-  "specificationVersion": "0.2.0",
+  "specificationVersion": "0.3.0",
   "profiles": [
     {
       "name": "core",
@@ -9,6 +9,18 @@
     },
     {
       "name": "binary",
+      "roles": ["caller", "server"]
+    },
+    {
+      "name": "batching",
+      "roles": ["caller", "server"]
+    },
+    {
+      "name": "streaming",
+      "roles": ["caller", "server"]
+    },
+    {
+      "name": "jobs",
       "roles": ["caller", "server"]
     }
   ],
@@ -4654,6 +4666,1024 @@
       "expected": {
         "code": "UndeclaredMember",
         "path": ["colour"]
+      }
+    },
+    {
+      "id": "batch/request-three",
+      "family": "batch",
+      "kind": "round-trip",
+      "profile": "batching",
+      "roles": ["caller", "server"],
+      "clause": "11.2",
+      "file": "batch/request-three.json",
+      "sha256": "42ac0b24a797d5397ec0f86c34dd13139382cfc7bad847574ff9c0095aef38c4",
+      "description": "Three calls in one batch, in the order they run: a read with a key, a read without one, and a write with its own key. Each call states its own schema version.",
+      "document": "batch",
+      "value": {
+        "calls": [
+          {
+            "method": "Catalogue.get",
+            "schema": 2,
+            "arguments": {
+              "id": "i-1"
+            },
+            "key": "n0Qz7.1.4.0"
+          },
+          {
+            "method": "Catalogue.count",
+            "schema": 2,
+            "arguments": {}
+          },
+          {
+            "method": "Catalogue.put",
+            "schema": 2,
+            "arguments": {
+              "item": {
+                "id": "i-1",
+                "price": "12.5",
+                "status": "Open",
+                "tags": ["sale", "new"],
+                "label": "Boots"
+              }
+            },
+            "key": "n0Qz7.1.4.2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "batch/request-one",
+      "family": "batch",
+      "kind": "round-trip",
+      "profile": "batching",
+      "roles": ["caller", "server"],
+      "clause": "11.2",
+      "file": "batch/request-one.json",
+      "sha256": "c124f14582ddb14b99ca5a030ea293e083c1c44f57eca8016cc713fc62dcaaef",
+      "description": "A batch of one call: a batch like any other. Its arguments document leaves the default limit out.",
+      "document": "batch",
+      "value": {
+        "calls": [
+          {
+            "method": "Catalogue.find",
+            "schema": 1,
+            "arguments": {
+              "filter": {
+                "case": "All",
+                "fields": {}
+              },
+              "limit": 20
+            },
+            "key": "k-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "batch/reject-request-not-object",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-not-object.json",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "description": "A batch that is an array of calls, not an object.",
+      "document": "batch",
+      "expected": {
+        "code": "WrongKind",
+        "path": []
+      }
+    },
+    {
+      "id": "batch/reject-request-undeclared",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-undeclared.json",
+      "sha256": "015304b90dcafe4f98bba3a2526fad0f55a8129c9c67daf2b7dc38a1186e0c49",
+      "description": "A batch with a member beside calls.",
+      "document": "batch",
+      "expected": {
+        "code": "UndeclaredMember",
+        "path": ["version"]
+      }
+    },
+    {
+      "id": "batch/reject-request-calls-missing",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-calls-missing.json",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "description": "A batch with no calls member.",
+      "document": "batch",
+      "expected": {
+        "code": "MissingField",
+        "path": ["calls"]
+      }
+    },
+    {
+      "id": "batch/reject-request-empty",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-empty.json",
+      "sha256": "621d51202f38693e32078404ea1baf179547c67ef85fe7f6b3fdb79b22659a63",
+      "description": "A batch of no call.",
+      "document": "batch",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["calls"]
+      }
+    },
+    {
+      "id": "batch/reject-request-too-long",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-too-long.json",
+      "sha256": "1144fd1a08d9d3026fcc20837abc81d2fdced58f9ed2b64e020b77a2c5692a1a",
+      "description": "A batch of 33 calls, one past the bound every host reads.",
+      "document": "batch",
+      "expected": {
+        "code": "LimitExceeded",
+        "path": ["calls"]
+      }
+    },
+    {
+      "id": "batch/reject-request-call-kind",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-call-kind.json",
+      "sha256": "fbcbee8bd4badd4d181f28f5b9bc8ce8ad3e5454c70fb3eb4498ecaff1d07972",
+      "description": "A call that is a string, not an object.",
+      "document": "batch",
+      "expected": {
+        "code": "WrongKind",
+        "path": ["calls", 0]
+      }
+    },
+    {
+      "id": "batch/reject-request-method-missing",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-method-missing.json",
+      "sha256": "f5e91e28eb4ddc674ec561f23d99fb9931606bceebd6dde13da5fe2ee8f57150",
+      "description": "A call that names no method.",
+      "document": "batch",
+      "expected": {
+        "code": "MissingField",
+        "path": ["calls", 0, "method"]
+      }
+    },
+    {
+      "id": "batch/reject-request-method-name",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-method-name.json",
+      "sha256": "8842a786ec5b0ec7591c64461a0003606fa6eb5858087af4fce3b041c223e0c5",
+      "description": "A method written as a route, not as a method's name.",
+      "document": "batch",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["calls", 0, "method"]
+      }
+    },
+    {
+      "id": "batch/reject-request-schema",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-schema.json",
+      "sha256": "255b265e2cd201aad9b062e37fdf8a1ae202f361edab5cc9df40c74098dfd3c3",
+      "description": "A schema version of zero.",
+      "document": "batch",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["calls", 0, "schema"]
+      }
+    },
+    {
+      "id": "batch/reject-request-key",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-key.json",
+      "sha256": "949a96efd5f04fe23b76d549dacc4b47d08fc1d4351bb26a8512daf30fe7114f",
+      "description": "A key holding a space, which no key holds.",
+      "document": "batch",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["calls", 0, "key"]
+      }
+    },
+    {
+      "id": "batch/reject-request-call-undeclared",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.2",
+      "file": "batch/reject-request-call-undeclared.json",
+      "sha256": "879c42fb4f71c820e6b1b692c431862d033dfdf6341d6504bff931761755fd99",
+      "description": "A call with a member the batch does not define.",
+      "document": "batch",
+      "expected": {
+        "code": "UndeclaredMember",
+        "path": ["calls", 0, "route"]
+      }
+    },
+    {
+      "id": "batch/calls",
+      "family": "batch",
+      "kind": "table",
+      "profile": "batching",
+      "roles": ["server"],
+      "clause": "11.3",
+      "file": "batch/calls.json",
+      "sha256": "f8ae157beb6dcbc19ae20c540aa415d310598e40116d2dc23b76facf442943a3",
+      "description": "How a server answers each call of a batch it has read: the arguments it runs the call with, or the envelope it answers instead. A method of shape stream or job, or one the contract does not declare, is refused; a version the method does not serve is unsupported; arguments that do not read are refused as a call's would be."
+    },
+    {
+      "id": "batch/reply-three",
+      "family": "batch",
+      "kind": "round-trip",
+      "profile": "batching",
+      "roles": ["caller", "server"],
+      "clause": "11.5",
+      "file": "batch/reply-three.json",
+      "sha256": "0d036690b3c7b8eabdcb9b6f8ca7c5869ca02b787dc5683daf35ece2e17ddf21",
+      "description": "The reply to three calls, in their order: a result, a write that answers nothing, and a call that failed with its own envelope.",
+      "document": "replies",
+      "methods": ["Catalogue.get", "Catalogue.put", "Catalogue.count"],
+      "value": {
+        "replies": [
+          {
+            "case": "result",
+            "fields": {
+              "value": {
+                "id": "i-1",
+                "price": "12.5",
+                "status": "Open",
+                "tags": ["sale", "new"],
+                "label": "Boots"
+              }
+            }
+          },
+          {
+            "case": "done",
+            "fields": {}
+          },
+          {
+            "case": "error",
+            "fields": {
+              "error": {
+                "case": "rejected",
+                "fields": {
+                  "category": "rateLimit",
+                  "message": "",
+                  "retryAfterSeconds": 30
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "batch/reject-reply-not-object",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["caller"],
+      "clause": "11.5",
+      "file": "batch/reject-reply-not-object.json",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "description": "A batch reply that is an array of replies, not an object.",
+      "document": "replies",
+      "methods": ["Catalogue.get", "Catalogue.count"],
+      "expected": {
+        "code": "WrongKind",
+        "path": []
+      }
+    },
+    {
+      "id": "batch/reject-reply-length",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["caller"],
+      "clause": "11.5",
+      "file": "batch/reject-reply-length.json",
+      "sha256": "039b2d93842cfd2cb1a66778036ff950294e4b90c482d44fa5a073f6dfca4058",
+      "description": "One reply to two calls: a short reply pairs no call with its answer.",
+      "document": "replies",
+      "methods": ["Catalogue.get", "Catalogue.count"],
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["replies"]
+      }
+    },
+    {
+      "id": "batch/reject-reply-case",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["caller"],
+      "clause": "11.5",
+      "file": "batch/reject-reply-case.json",
+      "sha256": "e8cc2cb793e05ab5e921717b66035948d29e480911d14bbe6bb89015b8cf75e2",
+      "description": "A reply of a case the batch reply does not define.",
+      "document": "replies",
+      "methods": ["Catalogue.get", "Catalogue.count"],
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["replies", 0, "$type"]
+      }
+    },
+    {
+      "id": "batch/reject-reply-value-missing",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["caller"],
+      "clause": "11.5",
+      "file": "batch/reject-reply-value-missing.json",
+      "sha256": "f40a2db5e26b8e470aad5ec910fd75aa801f49f5ffa58527f5ac8a578598fcfd",
+      "description": "A result with no value.",
+      "document": "replies",
+      "methods": ["Catalogue.get", "Catalogue.count"],
+      "expected": {
+        "code": "MissingField",
+        "path": ["replies", 0, "value"]
+      }
+    },
+    {
+      "id": "batch/reject-reply-value",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["caller"],
+      "clause": "11.5",
+      "file": "batch/reject-reply-value.json",
+      "sha256": "7ad7763a2cc70f6e204320bbbc43494c65617448e594fb45183038f07c7d5179",
+      "description": "A string where the second call's result is an int: that call's fault, at its path inside the reply.",
+      "document": "replies",
+      "methods": ["Catalogue.get", "Catalogue.count"],
+      "expected": {
+        "code": "WrongKind",
+        "path": ["replies", 1, "value"]
+      }
+    },
+    {
+      "id": "batch/reject-reply-error",
+      "family": "batch",
+      "kind": "reject",
+      "profile": "batching",
+      "roles": ["caller"],
+      "clause": "11.5",
+      "file": "batch/reject-reply-error.json",
+      "sha256": "361420f1943fcc5112dfc500bcc076508e5b6d08ccbb70036bb62732a8259845",
+      "description": "An envelope that does not read: a refused with no reason.",
+      "document": "replies",
+      "methods": ["Catalogue.get", "Catalogue.count"],
+      "expected": {
+        "code": "MissingField",
+        "path": ["replies", 1, "error", "reason"]
+      }
+    },
+    {
+      "id": "stream/items",
+      "family": "stream",
+      "kind": "round-trip",
+      "profile": "streaming",
+      "roles": ["caller", "server"],
+      "clause": "12.3",
+      "file": "stream/items.seq",
+      "sha256": "6030af918f4a4e3b04e38ddafe465d6ee59e8c5d7f12c90863fd943a7d7b2051",
+      "description": "Two results of a stream and its end. Each frame's id is its position, and the end frame's id is the number of items.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "value": [
+        {
+          "case": "item",
+          "fields": {
+            "id": 0,
+            "value": {
+              "id": "i-1",
+              "price": "12.5",
+              "status": "Open",
+              "tags": ["sale", "new"],
+              "label": "Boots"
+            }
+          }
+        },
+        {
+          "case": "item",
+          "fields": {
+            "id": 1,
+            "value": {
+              "id": "i-2",
+              "price": "0",
+              "status": "Closed",
+              "tags": []
+            }
+          }
+        },
+        {
+          "case": "end",
+          "fields": {
+            "id": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "stream/empty",
+      "family": "stream",
+      "kind": "round-trip",
+      "profile": "streaming",
+      "roles": ["caller", "server"],
+      "clause": "12.3",
+      "file": "stream/empty.seq",
+      "sha256": "a689bad52fbe7cff564fcdee7c1393a3728ef20cc7d92e9df857043c0a040a2d",
+      "description": "A stream with no result: one end frame.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "value": [
+        {
+          "case": "end",
+          "fields": {
+            "id": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "stream/error",
+      "family": "stream",
+      "kind": "round-trip",
+      "profile": "streaming",
+      "roles": ["caller", "server"],
+      "clause": "12.3",
+      "file": "stream/error.seq",
+      "sha256": "1bef81f37fb9c7ee60e08bfa4d9a1f3e057998741be88f12111e51b1b73ef854",
+      "description": "A stream the server abandoned after one result: an error frame carrying the envelope cancelled.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "value": [
+        {
+          "case": "item",
+          "fields": {
+            "id": 0,
+            "value": {
+              "id": "i-1",
+              "price": "12.5",
+              "status": "Open",
+              "tags": ["sale", "new"],
+              "label": "Boots"
+            }
+          }
+        },
+        {
+          "case": "error",
+          "fields": {
+            "error": {
+              "case": "cancelled",
+              "fields": {}
+            },
+            "id": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "stream/reject-not-framed",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-not-framed.seq",
+      "sha256": "48ed51cf89ae103f71545066e3138ce5c0223f325dadedaaa41dca9668a821eb",
+      "description": "A frame with no record separator before it.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "InvalidJson",
+        "path": [0]
+      }
+    },
+    {
+      "id": "stream/reject-frame-text",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-frame-text.seq",
+      "sha256": "0b1df3d46c4076a3ee6f8c41d474155eda004cb1fda0aafef0abe97799a6bd6d",
+      "description": "A frame whose text is not a JSON text.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "InvalidJson",
+        "path": [0]
+      }
+    },
+    {
+      "id": "stream/reject-case",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-case.seq",
+      "sha256": "74c04c93869cae796cd3746fac647cc2d1b77811e09e5d947b0ce8f34d3e6e7a",
+      "description": "A frame of a case the stream does not define.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "UnknownTag",
+        "path": [0, "$type"]
+      }
+    },
+    {
+      "id": "stream/reject-id",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-id.seq",
+      "sha256": "d8302614ccbfe8fb43c5b0b2293a9674f64b4f7fe1c834ec9b6b52a54729261e",
+      "description": "An end frame whose id is not its position.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "OutOfRange",
+        "path": [1, "id"]
+      }
+    },
+    {
+      "id": "stream/reject-value",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-value.seq",
+      "sha256": "b4eee151d8a743f5fb7c2c8ff011f53270d1a5bc136978e590dd88cf1b723103",
+      "description": "An item whose value is not a result: a record without its required fields.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "MissingField",
+        "path": [0, "value", "price"]
+      }
+    },
+    {
+      "id": "stream/reject-error",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-error.seq",
+      "sha256": "0ead5f4955a7e5f448271f640043f98fc5465f104053fbe006e5fb506bae22e5",
+      "description": "An error frame whose envelope is of no case.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "UnknownTag",
+        "path": [0, "error", "$type"]
+      }
+    },
+    {
+      "id": "stream/reject-after-end",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-after-end.seq",
+      "sha256": "36bf79dafc2d9f306a231bd1b6e930d76456dd7b405e3302799103bad237151f",
+      "description": "A frame after the terminal frame.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "OutOfRange",
+        "path": [1]
+      }
+    },
+    {
+      "id": "stream/reject-unterminated",
+      "family": "stream",
+      "kind": "reject",
+      "profile": "streaming",
+      "roles": ["caller"],
+      "clause": "12.4",
+      "file": "stream/reject-unterminated.seq",
+      "sha256": "a1d2b99099fcefaa10b332f18cedd7a68719dc991f1349c48c4ac3e118fcb6c9",
+      "description": "A body that ends after an item with no terminal frame: the connection ended early.",
+      "document": "stream",
+      "method": "Catalogue.watch",
+      "schema": 1,
+      "expected": {
+        "code": "MissingField",
+        "path": [1]
+      }
+    },
+    {
+      "id": "stream/watch",
+      "family": "stream",
+      "kind": "round-trip",
+      "profile": "jobs",
+      "roles": ["caller", "server"],
+      "clause": "13.5",
+      "file": "stream/watch.seq",
+      "sha256": "d971f1d9aeb92c5edf3e2e4713b1702e2948320e3ab4a9e65e58b98b3da54b4e",
+      "description": "The watch of a job: its state as it stands, each change, the terminal state, and the end of the watch.",
+      "document": "watch",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "value": [
+        {
+          "case": "item",
+          "fields": {
+            "id": 0,
+            "value": {
+              "case": "queued",
+              "fields": {
+                "handle": "jQ7xL2r9mWvBn4KtZp0sYd"
+              }
+            }
+          }
+        },
+        {
+          "case": "item",
+          "fields": {
+            "id": 1,
+            "value": {
+              "case": "running",
+              "fields": {
+                "handle": "jQ7xL2r9mWvBn4KtZp0sYd",
+                "progress": 0.5
+              }
+            }
+          }
+        },
+        {
+          "case": "item",
+          "fields": {
+            "id": 2,
+            "value": {
+              "case": "succeeded",
+              "fields": {
+                "handle": "jQ7xL2r9mWvBn4KtZp0sYd",
+                "result": "504b0304"
+              }
+            }
+          }
+        },
+        {
+          "case": "end",
+          "fields": {
+            "id": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "job/queued",
+      "family": "job",
+      "kind": "round-trip",
+      "profile": "jobs",
+      "roles": ["caller", "server"],
+      "clause": "13.3",
+      "file": "job/queued.json",
+      "sha256": "5eefd013254a1cb6761f04dbd9124ff8260c85036c1de04e96e915e213eba659",
+      "description": "A job that has not begun.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "value": {
+        "case": "queued",
+        "fields": {
+          "handle": "jQ7xL2r9mWvBn4KtZp0sYd"
+        }
+      }
+    },
+    {
+      "id": "job/running",
+      "family": "job",
+      "kind": "round-trip",
+      "profile": "jobs",
+      "roles": ["caller", "server"],
+      "clause": "13.3",
+      "file": "job/running.json",
+      "sha256": "bb4957be5ff7c6ba42158677ef22046b59eb7ae2f0517b534c8da04d04c5fb90",
+      "description": "A job that has begun, saying nothing of its progress.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "value": {
+        "case": "running",
+        "fields": {
+          "handle": "jQ7xL2r9mWvBn4KtZp0sYd"
+        }
+      }
+    },
+    {
+      "id": "job/running-progress",
+      "family": "job",
+      "kind": "round-trip",
+      "profile": "jobs",
+      "roles": ["caller", "server"],
+      "clause": "13.3",
+      "file": "job/running-progress.json",
+      "sha256": "27193c258831ddbf3d1cdc9bb02ec208638a40110b3f0f0f5432adcda78418ed",
+      "description": "A job a quarter done.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "value": {
+        "case": "running",
+        "fields": {
+          "handle": "jQ7xL2r9mWvBn4KtZp0sYd",
+          "progress": 0.25
+        }
+      }
+    },
+    {
+      "id": "job/succeeded",
+      "family": "job",
+      "kind": "round-trip",
+      "profile": "jobs",
+      "roles": ["caller", "server"],
+      "clause": "13.3",
+      "file": "job/succeeded.json",
+      "sha256": "ca59c5267df84560594d8c21523dc5f374d818a5967546d93e328b40a783ffba",
+      "description": "A job that ended with its result, at the method's result type.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "value": {
+        "case": "succeeded",
+        "fields": {
+          "handle": "jQ7xL2r9mWvBn4KtZp0sYd",
+          "result": "504b0304"
+        }
+      }
+    },
+    {
+      "id": "job/failed",
+      "family": "job",
+      "kind": "round-trip",
+      "profile": "jobs",
+      "roles": ["caller", "server"],
+      "clause": "13.3",
+      "file": "job/failed.json",
+      "sha256": "35d81a3a5b1208519c1abca7b05f145426c26f151461af3995789db057264106",
+      "description": "A job that ended without a result, with the envelope that says why.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "value": {
+        "case": "failed",
+        "fields": {
+          "error": {
+            "case": "rejected",
+            "fields": {
+              "category": "system",
+              "message": "the store did not answer"
+            }
+          },
+          "handle": "jQ7xL2r9mWvBn4KtZp0sYd"
+        }
+      }
+    },
+    {
+      "id": "job/reject-not-object",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-not-object.json",
+      "sha256": "baab23e81018a03d4019121ad61e550a20bfd2713f6806266b1dd996524527e0",
+      "description": "A job document that is a bare handle.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "WrongKind",
+        "path": []
+      }
+    },
+    {
+      "id": "job/reject-state",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-state.json",
+      "sha256": "203586826e8430090d939b43234897857a974546b97449cacd2d9a5bc2875638",
+      "description": "A state the job document does not define.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["$type"]
+      }
+    },
+    {
+      "id": "job/reject-handle-missing",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-handle-missing.json",
+      "sha256": "9b1585f2873cbf4f914ba2dfdf904d964e1e49f7251b92b1de018ddda27f576e",
+      "description": "A job document with no handle.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "MissingField",
+        "path": ["handle"]
+      }
+    },
+    {
+      "id": "job/reject-handle",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-handle.json",
+      "sha256": "3da711ce85f93ffbb5e59219190721cf777c39c234ddbd63e99502c2c4349104",
+      "description": "A handle holding a solidus, which no handle holds.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["handle"]
+      }
+    },
+    {
+      "id": "job/reject-progress",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-progress.json",
+      "sha256": "612320beaeaf46c45e9f26f9862838ce7930cf744574f73f8ab4003bc2762cb6",
+      "description": "A progress above 1.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["progress"]
+      }
+    },
+    {
+      "id": "job/reject-result-missing",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-result-missing.json",
+      "sha256": "c9f3c24b1e6203c60dd1d42fb62c4182f7f962b7b0f9126a00dcf661ee1ee378",
+      "description": "A job that succeeded with no result, though its method declares one.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "MissingField",
+        "path": ["result"]
+      }
+    },
+    {
+      "id": "job/reject-result",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-result.json",
+      "sha256": "dfa2a789f31dcafca85b518067253dafe8f9183f7a8af641fc77adf4d8fa6c01",
+      "description": "A result that is a number where the method's result is bytes.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "WrongKind",
+        "path": ["result"]
+      }
+    },
+    {
+      "id": "job/reject-error",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["caller"],
+      "clause": "13.3",
+      "file": "job/reject-error.json",
+      "sha256": "0c3f04a584ea8522065fe7dce5c74bffd7c4c722ce75f2a7f99936f7f7e77811",
+      "description": "A failed job whose envelope does not read: a rejected with no category.",
+      "document": "job",
+      "method": "Catalogue.export",
+      "schema": 1,
+      "expected": {
+        "code": "MissingField",
+        "path": ["error", "category"]
+      }
+    },
+    {
+      "id": "job/handle",
+      "family": "job",
+      "kind": "round-trip",
+      "profile": "jobs",
+      "roles": ["caller", "server"],
+      "clause": "13.4",
+      "file": "job/handle.json",
+      "sha256": "d8bc57ee787490e176aca8d4ca54edd251e06dda3c8ceba463d7d604f7a7bffb",
+      "description": "The handle document a watch sends.",
+      "document": "handle",
+      "value": {
+        "handle": "jQ7xL2r9mWvBn4KtZp0sYd"
+      }
+    },
+    {
+      "id": "job/reject-handle-document-missing",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["server"],
+      "clause": "13.4",
+      "file": "job/reject-handle-document-missing.json",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "description": "A handle document with no handle.",
+      "document": "handle",
+      "expected": {
+        "code": "MissingField",
+        "path": ["handle"]
+      }
+    },
+    {
+      "id": "job/reject-handle-document-undeclared",
+      "family": "job",
+      "kind": "reject",
+      "profile": "jobs",
+      "roles": ["server"],
+      "clause": "13.4",
+      "file": "job/reject-handle-document-undeclared.json",
+      "sha256": "f275e682a4dcccb9646982a2242781c6f6c466a94703dacafeb0446799b52eaa",
+      "description": "A handle document with a member beside the handle.",
+      "document": "handle",
+      "expected": {
+        "code": "UndeclaredMember",
+        "path": ["method"]
       }
     }
   ]

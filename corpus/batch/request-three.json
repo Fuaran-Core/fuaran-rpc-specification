@@ -1,0 +1,1 @@
+{"calls":[{"arguments":{"id":"i-1"},"key":"n0Qz7.1.4.0","method":"Catalogue.get","schema":2},{"arguments":{},"method":"Catalogue.count","schema":2},{"arguments":{"item":{"id":"i-1","label":"Boots","price":"12.5","status":"Open","tags":["new","sale"]}},"key":"n0Qz7.1.4.2","method":"Catalogue.put","schema":2}]}

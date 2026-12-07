@@ -79,13 +79,20 @@ const generic = (v) =>
 for (const v of vectors) {
   const at = v.id ?? "(a vector without an id)";
   for (const m of MEMBERS) if (v[m] === undefined) fail(`${at}: has no '${m}'`);
-  // A binary document is a `.cbor` file, and a round-trip one is paired with the text beside it (section 8.4).
+  // A binary document is a `.cbor` file, and a round-trip one is paired with the text beside it; a stream is a
+  // `.seq` file of frames; every other vector is a `.json` file (section 8.4).
   const binary = v.family === "binary";
-  if (v.file !== `${v.id}.${binary ? "cbor" : "json"}`) fail(`${at}: its file is not <id>.${binary ? "cbor" : "json"}`);
+  const frames = v.family === "stream";
+  const extension = binary ? "cbor" : frames ? "seq" : "json";
+  if (v.file !== `${v.id}.${extension}`) fail(`${at}: its file is not <id>.${extension}`);
   const paired = binary && v.kind === "round-trip";
   if (paired !== (v.json !== undefined)) fail(`${at}: a binary round-trip vector, and no other, carries 'json'`);
   if (v.json && v.json.file !== `${v.id}.json`) fail(`${at}: its paired text is not <id>.json`);
-  if (binary && !["arguments", "result"].includes(v.document)) fail(`${at}: its 'document' is not arguments or result`);
+  const documents = { binary: ["arguments", "result"], batch: ["batch", "replies"], stream: ["stream", "watch"], job: ["job", "handle"] };
+  if (documents[v.family] && !(v.kind === "table" ? v.document === undefined : documents[v.family].includes(v.document)))
+    fail(`${at}: its 'document' is not one of ${documents[v.family].join(", ")}`);
+  if ((v.document === "replies") !== (Array.isArray(v.methods) && v.methods.length > 0))
+    fail(`${at}: a batch reply vector, and no other, names the 'methods' it answers`);
   if (v.family !== String(v.id).split("/")[0]) fail(`${at}: its family is not the first part of its id`);
   if (!KINDS.includes(v.kind)) fail(`${at}: '${v.kind}' is no kind of section 8.6`);
   const roles = profiles.get(v.profile);
@@ -116,14 +123,19 @@ for (const v of vectors) {
     if (!texts.includes(f)) continue;
     if (read.includes(0x0d)) fail(`${at}: corpus/${f.file} holds a carriage return, which a checkout may rewrite`);
     if (["hash", "round-trip", "table"].includes(v.kind)) {
-      let text;
-      try {
-        text = canonical(generic(JSON.parse(read.toString("utf8"))));
-      } catch (e) {
-        fail(`${at}: corpus/${f.file} is not a JSON document (${e.message})`);
+      // A stream is frames: 1E, a canonical text, 0A (section 12.3). Every other text is one canonical text.
+      const parts = frames ? read.toString("utf8").split("\u001e") : [read.toString("utf8")];
+      if (frames && (parts.shift() !== "" || !parts.every((p) => p.endsWith("\n"))))
+        fail(`${at}: corpus/${f.file} is not a sequence of frames`);
+      for (const part of frames ? parts.map((p) => p.slice(0, -1)) : parts) {
+        let text;
+        try {
+          text = canonical(generic(JSON.parse(part)));
+        } catch (e) {
+          fail(`${at}: corpus/${f.file} is not a JSON document (${e.message})`);
+        }
+        if (text !== undefined && text !== part) fail(`${at}: corpus/${f.file} is not canonical text`);
       }
-      if (text !== undefined && Buffer.compare(Buffer.from(text, "utf8"), read) !== 0)
-        fail(`${at}: corpus/${f.file} is not canonical text`);
     }
   }
   if (bytes === undefined) continue;
@@ -157,8 +169,12 @@ for (const v of vectors) {
 const enumerated = new Set(vectors.flatMap((v) => [v.file, v.json?.file]));
 // The one file under corpus/ that is not a vector: it tells a checkout that a `.cbor` file is not text.
 enumerated.add(".gitattributes");
-if (!/^\*\.cbor\s+(-text|binary)\s*$/m.test(existsSync(join(corpus, ".gitattributes")) ? readFileSync(join(corpus, ".gitattributes"), "utf8") : ""))
-  fail("corpus/.gitattributes: does not mark *.cbor as not text, so a checkout may rewrite a binary document");
+{
+  const attributes = existsSync(join(corpus, ".gitattributes")) ? readFileSync(join(corpus, ".gitattributes"), "utf8") : "";
+  for (const ext of ["cbor", "seq"])
+    if (!new RegExp(`^\\*\\.${ext}\\s+(-text|binary)\\s*$`, "m").test(attributes))
+      fail(`corpus/.gitattributes: does not mark *.${ext} as not text, so a checkout may rewrite a line ending in one`);
+}
 const walk = (dir, prefix) => {
   for (const name of readdirSync(dir)) {
     const rel = prefix ? `${prefix}/${name}` : name;

@@ -1,6 +1,6 @@
 # The Fuaran.RPC specification
 
-Specification version: `0.2.0`
+Specification version: `0.3.0`
 
 This document specifies Fuaran.RPC: how a method declared once in a contract document is called over HTTP,
 what bytes cross, and what each side does when a call cannot be served. It is written to be implemented from
@@ -23,10 +23,12 @@ behaviour nor its source settles it.
 - **Conformance**: the profiles a host may claim, and the corpus that decides a claim (section 8).
 - **The binary encoding**: a second encoding of a call's arguments and result, for a caller that asks for it
   (section 10). It is a profile of its own, and a host of the core profile implements none of it.
+- **Batches, streams and jobs**: several calls in one request (section 11), the wire of a method of shape
+  `stream` (section 12) and of a method of shape `job` (section 13). Each is a profile of its own, and a host
+  of the core profile implements none of them.
 
 It does not specify who a caller is or how it proves that, what a host's policy admits, or how a host stores
-or records anything. Those are the host's. Batches, streams and long-running jobs are not in this version;
-section 8.3 reserves their names.
+or records anything. Those are the host's.
 
 ### 1.2 Key words and terms
 
@@ -36,8 +38,8 @@ capitals.
 - A **host** is a program that implements this specification.
 - A **caller** is the side that sends a request; a **server** is the side that answers it. They are the two
   **roles** of section 8.
-- A **method** is one operation a contract declares. Its **shape** is `call`, `stream` or `job`; this version
-  specifies the wire of shape `call` alone.
+- A **method** is one operation a contract declares. Its **shape** is `call`, `stream` or `job`. Section 5 gives
+  the wire of shape `call`, section 12 that of shape `stream` and section 13 that of shape `job`.
 - A **document** is a JSON text. Its **canonical text** is the one spelling section 2 gives it.
 - A **path** is a list of member names and array indices that locates a value inside a document, outermost
   first. The empty path is the document itself.
@@ -885,22 +887,27 @@ It is bounded so that a host certifies with no batching, no streaming, no jobs a
 - Every document is JSON. A `core` server answers a request in another encoding at check 3 of section 5.6,
   and a `core` caller never sends one.
 
-### 8.3 The binary profile and the reserved profiles
+### 8.3 The further profiles
 
-The profile `binary` is section 10: the binary encoding of a method's arguments document and of its result,
-and the rule by which a request chooses it. It adds to `core` and replaces none of it. A `binary` server
-serves every request a `core` server serves, with the same answer, and serves the binary encoding of the
-same methods as well. A `binary` caller can send a call in either encoding, reads a failure in JSON, and
-falls back as section 10.5 says when a server does not serve the profile.
+Each of these profiles adds to `core` and replaces none of it. A server of one of them serves every request a
+`core` server serves, with the same answer, and a caller of one of them calls as a `core` caller calls
+whatever it does besides. Each is claimed on its own; none needs another but `core`.
 
-These profile names are reserved for later versions of this specification. A host MUST NOT claim one, and a
-manifest of this version lists no vector under one.
+| Profile | Is | Adds |
+|---|---|---|
+| `binary` | Section 10 | The binary encoding of a method's arguments document and of its result, and the rule by which a request chooses it. |
+| `batching` | Section 11 | Several calls of shape `call` in one request, answered in one reply, and the idempotency key. |
+| `streaming` | Section 12 | The wire of a method of shape `stream`: one request, and its results as a sequence of frames. |
+| `jobs` | Section 13 | The wire of a method of shape `job`: a call that answers a handle at once, and the watch that follows the job by its handle. |
 
-| Name | For |
-|---|---|
-| `batching` | Several calls in one request. |
-| `streaming` | The wire of a method of shape `stream`. |
-| `jobs` | The wire of a method of shape `job`. |
+A `binary` server serves the binary encoding of the methods it serves in JSON as well, and a `binary` caller
+can send a call in either encoding, reads a failure in JSON, and falls back as section 10.5 says when a server
+does not serve the profile. A `batching` caller falls back as section 11.7 says when a server does not serve
+batches. A `streaming` or `jobs` server registers the methods of its shape (section 5.6, check 1); a `core`
+server does not, and answers a request for one as it answers any route it has not registered. A `jobs` host
+reads and writes the frames of section 12.3 for its watch whether or not it claims `streaming`.
+
+No profile name is reserved by this version. A later version that adds a profile names it here.
 
 ### 8.4 The corpus
 
@@ -915,17 +922,23 @@ directory per **family**:
 | `error` | An error envelope, or bytes a caller must refuse to read as one. |
 | `negotiation` | A table of cases for a rule of section 7 or of section 10.5. |
 | `binary` | A binary document (section 10): an arguments document or a result, or bytes a host must refuse to read as one. |
+| `batch` | A batch (section 11.2) or a batch reply (section 11.5), or bytes a side must refuse to read as one; or a table of how a server answers the calls of a batch. |
+| `stream` | The body of a reply to a method of shape `stream` (section 12.3), or of a job's watch (section 13.5): a sequence of frames, or bytes a caller must refuse to read as one. |
+| `job` | A job document (section 13.3) or a handle document (section 13.4), or bytes a side must refuse to read as one. |
 
 A vector file's bytes are the wire document, exactly: nothing is added, and there is no trailing line feed
-unless the vector exists to show one. A file of the `binary` family ends in `.cbor` and is bytes; every other
-file ends in `.json` whatever its bytes are, and holds no carriage return.
+unless the vector exists to show one. A file of the `binary` family ends in `.cbor` and is bytes. A file of the
+`stream` family ends in `.seq`: it is a sequence of frames (section 12.3), each of which ends in a line feed,
+and holds no carriage return. Every other file ends in `.json` whatever its bytes are, and holds no carriage
+return.
 
 A `binary` vector of kind `round-trip` is a **pair**: beside the binary document lies the canonical text of
 the same value, in a file of the same name ending in `.json`. The pair is what holds the two encodings to
 one meaning. `corpus/.gitattributes` is the one file of the corpus that is not a vector: it tells a checkout
-that a `.cbor` file is not text.
+that a `.cbor` file and a `.seq` file are not text to be rewritten.
 
-Every `request`, `reply` and `binary` vector is of a method of the fixture contract `contract/catalogue`. The
+Every `request`, `reply`, `binary`, `batch`, `stream` and `job` vector is of methods of the fixture contract
+`contract/catalogue`. The
 manifest is the only index: a host's harness reads it and never lists the directory.
 
 ### 8.5 The manifest
@@ -967,6 +980,11 @@ and, by family and kind:
 | `method`, `schema` | `request`, `reply`, `binary` | The method's name, and the schema version of the request. |
 | `http` | `request`, and `binary` when `document` is `arguments` | `route`: the path after `{base}/`. `headers`: the request's `Content-Type` and `Fuaran-Rpc-Schema` fields. |
 | `document` | `binary` | `arguments` or `result`: which of the two documents of section 10.4 the file is. |
+| `document` | `batch` | `batch` or `replies`: a batch (section 11.2) or a batch reply (section 11.5). Absent on a `table`. |
+| `document` | `stream` | `stream` or `watch`: the frames of a call to `method` (section 12.3), or of the watch of a job of `method` (section 13.5). |
+| `document` | `job` | `job` or `handle`: a job document of a job of `method` (section 13.3), or a handle document (section 13.4). |
+| `method`, `schema` | `stream`, and `job` when `document` is `job` | The method's name, and the schema version of the request that called or started it. |
+| `methods` | `batch`, when `document` is `replies` | The method of each call the reply answers, in order: the types its results are read at, and how many replies there must be. |
 | `json` | `binary`, `round-trip` | The paired text: `file`, relative to `corpus/`, and `sha256`, the digest of its bytes. |
 | `value` | `round-trip`, and `accept` except in `contract` | The value the bytes encode, in the notation below. |
 | `canonical` | `accept` | The id of the `round-trip` or `hash` vector that is the canonical text of the same value. |
@@ -983,6 +1001,14 @@ of `[key, value]` pairs **in any order**: putting them in canonical order is the
 document is an object keyed by argument name, with every `omitDefault` argument present. An error envelope
 is a union in this notation.
 
+The documents of sections 11 to 13 are written in the same notation. A batch is `{"calls": [...]}`, each
+call an object with `method`, `schema`, `arguments` (an arguments document in this notation) and, when it
+has one, `key`. A batch reply is `{"replies": [...]}`, each reply a union: `result` with `value`, `done`, or
+`error` with `error`, an error envelope. A stream is an array of frames, each a union: `item` with `id` and
+`value`, `end` with `id`, or `error` with `error` and `id`; in a watch an item's `value` is a job document. A
+job document is a union of the four states of section 13.3, each with `handle`, and `progress` (a float),
+`result` or `error` as its state has them. A handle document is `{"handle": <handle>}`.
+
 ### 8.6 What a harness does
 
 A host certifies by running, from the manifest, every vector of the profile whose `roles` include the role
@@ -998,7 +1024,13 @@ it claims. By kind:
 
 A `request` vector is decoded and encoded as the arguments document of `method`; a `reply` vector as that
 method's result; an `error` vector as an error envelope. A `binary` vector is decoded and encoded, in the
-binary encoding, as what `document` names: the arguments document of `method`, or its result.
+binary encoding, as what `document` names: the arguments document of `method`, or its result. A `batch`
+vector is decoded and encoded as a batch, its calls' arguments at their methods, or as a batch reply to calls
+of the methods `methods` lists. A `stream` vector is decoded and encoded as the frames of a call to `method`,
+its items at the method's result, or of a watch of a job of `method`, its items job documents of `method`. A
+`job` vector is decoded and encoded as a job document of a job of `method`, or as a handle document. For a
+`reject` vector of these three families, `expected.path` is the path from the root of the whole file, and
+in a `stream` vector its first step is the frame's position (section 12.4).
 
 For a `binary` vector of kind `round-trip` the harness also crosses the pair. Where its role writes the
 document, it encodes `value` in both encodings and compares each with its file of the pair. Where its role
@@ -1019,6 +1051,13 @@ with `contentType` and `accept` when the request carries those fields, and eithe
 profile. The rule is a function of the three, and a harness runs it on every case: with the profile served
 where `serves` is `true`, and not served where it is `false`.
 
+The cases of `batch/calls` are `{"call": <a call of a batch>}` with either `arguments`, the canonical text of
+the arguments the server runs the call with, as a document in this notation, or `error`, the error envelope
+it answers the call with instead of running it (section 11.3). A server's harness runs the rule on every case
+against the fixture contract, as a server that has registered every method of shape `call` it declares. It
+compares an `error` as an envelope whose sentences are free: the case and every member but `message` and an
+error's `expected` and `message` are compared, and those three are not.
+
 A harness MUST fail when the number of vectors it ran is not the number the manifest lists for its profile
 and role, counted from the manifest when it runs. A harness that can only pass proves nothing: a host SHOULD
 show that its harness fails on a changed copy of a vector.
@@ -1032,10 +1071,10 @@ profile.
 ## 9 Extension and reserved names
 
 - **Header fields.** Every HTTP field name that begins `Fuaran-Rpc-` is reserved to this specification.
-  `Fuaran-Rpc-Schema` is defined here. `Fuaran-Rpc-Idempotency-Key` is reserved for a later profile; a host
-  of this version neither sends it nor gives it meaning.
+  `Fuaran-Rpc-Schema` is defined in section 7.2 and `Fuaran-Rpc-Idempotency-Key` in section 11.4.
 - **Routes.** A first path segment after `{base}` that is not an identifier (section 3.9) is reserved to
-  this specification. A host MUST NOT mount anything of its own there.
+  this specification. A host MUST NOT mount anything of its own there. This version defines two: `$batch`
+  (section 11.1) and `$watch` (section 13.5).
 - **Envelope members and cases.** The cases, reasons, categories, subjects and codes are closed. A later
   version may add a member to a case, which callers of this version ignore (section 6.9). A new case, reason
   or category is never sent to a caller that has not asked for a profile that defines it.
@@ -1043,7 +1082,7 @@ profile.
 - **Media types.** The media type of a request's body names its encoding. This version defines two:
   `application/json` (section 5.2) and `application/cbor` (section 10.5). A later profile that adds an
   encoding names its media type, and a server answers a media type it does not serve at check 3 of section
-  5.6.
+  5.6. The body of a reply that is a sequence of frames is `application/json-seq` (section 12.3).
 
 ## 10 The binary encoding
 
@@ -1068,8 +1107,10 @@ Everything else stays the canonical text of section 2:
   request was in. A caller of this profile therefore reads two encodings: the binary one for a result, and
   the text for a failure.
 - **The manifest**, and every table of the corpus.
-- **A batch, a stream and a job.** This version defines no binary form of anything a reserved profile of
-  section 8.3 will define. Until such a profile says otherwise, a frame of any of them is canonical text.
+- **A batch, a stream and a job.** A batch and its reply (section 11), a frame (section 12) and a job
+  document and a handle document (section 13) are canonical text. A server of the profile `binary` answers a
+  request in `application/cbor` to the batch route, to a method of shape `stream` or `job`, or to the watch,
+  at check 3, with status `415`: those requests are JSON alone in this version.
 
 A binary document is the **image** of a JSON document. Each binary document that is read stands for exactly
 one canonical text, and each canonical text of an arguments document or a result has exactly one binary
@@ -1272,6 +1313,424 @@ A caller that never asks sends, and is answered, exactly as sections 5 to 7 say,
 
 Corpus: `negotiation/encoding`.
 
+## 11 Batches
+
+The profile `batching` (section 8.3) carries several calls of shape `call` in one request and answers them in
+one reply. Each call in a batch is the call it would have been alone: the same method, the same arguments,
+the same checks and the same answer. What the batch adds is one route, two documents and an order.
+
+### 11.1 The request
+
+A batch is sent by one HTTP request to
+
+```
+POST {base}/$batch
+```
+
+The segment `$batch` is not an identifier, so no contract shadows it (section 9).
+
+| Part | Value |
+|---|---|
+| Method | `POST`. |
+| `Content-Type` | `application/json`, as section 5.2 says. |
+| `Accept` | Optional. When present it admits `application/json`. |
+| Body | The batch (section 11.2). |
+
+The request carries no `Fuaran-Rpc-Schema` field, and a server reads none: each call states the schema
+version its arguments are written under, because the calls of one batch may be of methods that serve
+different versions. A batch has no binary form in this version (section 10.1).
+
+A server checks a batch request as section 5.6 checks a call, with these differences. Check 1 asks whether
+the server serves the profile `batching`; one that does not answers `refused`, reason `unknownMethod`, as for
+any route it has not registered. Check 5 is not made of the request: it is made of each call (section
+11.3). Check 7 reads the body as a batch (section 11.2) and refuses it as a whole, with `decode`, subject
+`arguments`, when it cannot. A request refused at any of these checks ran nothing.
+
+### 11.2 The batch
+
+A **batch** is one JSON object with one member, `calls`: an array of one to 32 calls, in the order the
+caller wants them run. Each **call** is an object of these members:
+
+| Member | Holds | When absent |
+|---|---|---|
+| `method` | The method's name (section 3.9): two identifiers joined by a full stop. | Never absent. |
+| `schema` | The schema version the arguments are written under: a positive integer, as section 7.2 states it in the field. | Never absent. |
+| `arguments` | The method's arguments document (section 5.3), as a JSON value. | Never absent. |
+| `key` | The call's idempotency key (section 11.4). | The call has none. |
+
+A caller writes the canonical text of the batch. The arguments document inside a call is then its canonical
+text too, since section 2 gives a document inside a document no other spelling.
+
+A server reads a batch by section 2.6 and then strictly. A fault in the batch refuses the batch as a whole,
+before any call runs, at the path of the fault from the root of the batch:
+
+- A body that is not an object: `WrongKind` at the empty path. A member other than `calls`:
+  `UndeclaredMember` at that member.
+- `calls` absent: `MissingField` at `["calls"]`; not an array: `WrongKind` there; empty: `OutOfRange` there;
+  of more than 32 calls: `LimitExceeded` there.
+- A call that is not an object: `WrongKind` at the call. A member the table requires that is absent:
+  `MissingField` at that member; one of the wrong JSON kind: `WrongKind` there. A member the table does not
+  name: `UndeclaredMember` there.
+- A `method` that is not a method's name, a `schema` that is not positive, a `key` that is not of the form
+  of section 11.4: `OutOfRange` at that member.
+
+What the server cannot know from the batch alone (whether the method exists, whether it serves the version,
+whether the arguments read) is not a fault of the batch. It is the call's own answer (section 11.3).
+
+Thirty-two is the bound for every host: a caller MUST NOT send a longer batch, and a server MUST read one of
+32 calls and MUST refuse one of 33. A caller with more calls sends more batches.
+
+Corpus: `batch/request-three` and `batch/request-one` are batches; `batch/reject-request-not-object`,
+`batch/reject-request-undeclared`, `batch/reject-request-calls-missing`, `batch/reject-request-empty`,
+`batch/reject-request-too-long`, `batch/reject-request-call-kind`, `batch/reject-request-method-missing`,
+`batch/reject-request-method-name`, `batch/reject-request-schema`, `batch/reject-request-key` and
+`batch/reject-request-call-undeclared` are refused.
+
+### 11.3 How a server runs a batch
+
+A server that has read a batch answers each call in it, in order, with the answer the same call would have
+had alone. For each call it makes, in this order, the checks of section 5.6 that belong to a call:
+
+1. The method is one the server has registered, and is of shape `call`. If not: `refused`, reason
+   `unknownMethod`. A method of shape `stream` or `job` is never run in a batch, whatever the server serves.
+2. The method serves the version `schema` states (section 7.3). If not: `versionUnsupported`, with
+   `requested` set to it and `served` to the method's `serves`.
+3. The arguments are read as the method's arguments document (section 5.3), at paths from the root of the
+   arguments document. If not: `decode`, subject `arguments`.
+4. The call is admitted and run, as check 8 of section 5.6 says: the caller's authority, the host's policy,
+   any approval, the method's rate limit, and the method itself.
+
+A call that fails a check is answered with that envelope and the server goes on to the next call. One call's
+failure is never another's.
+
+The calls run in the order of the batch, each after the one before it has finished. A server MAY overlap
+calls only where the result cannot differ from running them one after another; a caller that puts a write
+before a read in one batch relies on the read seeing the write.
+
+Corpus: `batch/calls`.
+
+### 11.4 The idempotency key
+
+An **idempotency key** names one call across every attempt to send it. It is one to 256 characters, each an
+ASCII letter, a digit, `-`, `.`, `_` or `~`.
+
+A caller that gives a call a key MUST give it a key no other call of its has been given, and MUST send that
+key on every attempt of the call. In a batch the key is the call's member `key`, so each call of a batch
+carries its own; a key shared by two calls of one batch would make one of them the other. On a call sent
+alone, the key is the field
+
+```
+Fuaran-Rpc-Idempotency-Key: <key>
+```
+
+with the same meaning. A field value not of this form is no key.
+
+A server MAY keep the keys it has been sent, and need keep none. A server that keeps a key keeps it for the
+caller that sent it, as the host identifies callers, with the method, the canonical text of the arguments
+and the answer the call was given. When it is sent a call bearing a key it keeps, from the same caller:
+
+- of the same method with the same arguments, it answers what it answered the first time, and does not run
+  the method again;
+- of another method or with other arguments, it answers `rejected`, category `user`, and runs nothing.
+
+How long a server keeps a key is the host's. A server never answers one caller's call with the answer it
+recorded for another's.
+
+A key does not widen section 5.7's rule of when a call may be sent again. A caller cannot learn from the wire
+whether a server keeps keys, so a key makes a second attempt cheaper for a server that keeps it and never
+makes one safe that was not.
+
+### 11.5 The reply
+
+A server that read the batch answers it with status `200`, `Content-Type: application/json`,
+`Cache-Control: no-store`, and a body that is the **batch reply**: one JSON object with one member,
+`replies`, an array of exactly one reply for each call of the batch, in the order of the calls. Each reply is
+a union, tagged by `$type` as section 4.8:
+
+| `$type` | The call | Members |
+|---|---|---|
+| `result` | Ran, and its method's result is a type. | `value`: the result, as a JSON value. |
+| `done` | Ran, and its method declares `nothing`. | None. |
+| `error` | Failed. | `error`: the error envelope (section 6), as a JSON value. |
+
+The status `200` says that the batch was read, and nothing about any call. Each call's answer is its reply;
+no call's reply carries an HTTP status, and no reply carries `415`.
+
+A caller reads a batch reply by section 2.6 and then as follows, knowing the methods of the calls it sent.
+A member a reply does not define is ignored, as section 6.9 ignores one in an envelope. Every path is from the
+root of the batch reply.
+
+- A body that is not an object: `WrongKind` at the empty path. `replies` absent: `MissingField` at
+  `["replies"]`; not an array: `WrongKind` there; of another length than the calls sent: `OutOfRange` there.
+- A reply that is not an object: `WrongKind` at the reply. No `$type`: `MissingField` at its `$type`; a
+  `$type` outside the table: `UnknownTag` there. A `result` with no `value`, or an `error` with no `error`:
+  `MissingField` at that member.
+- A `value` is read at the result type of its call's method, as section 5.7 reads the body of a `200`. An
+  `error` is read as an error envelope, as section 6.9 reads one.
+
+Corpus: `batch/reply-three` is a batch reply; `batch/reject-reply-not-object`, `batch/reject-reply-length`,
+`batch/reject-reply-case`, `batch/reject-reply-value-missing`, `batch/reject-reply-value` and
+`batch/reject-reply-error` are refused.
+
+### 11.6 What a caller does with the answer
+
+A caller sent `n` calls in one batch, and the answer decides the outcome of each:
+
+1. No HTTP response arrived: the outcome of every call is `transport` with no `status`, or `cancelled` if the
+   caller abandoned the batch.
+2. Status `200`. A fault in the batch reply that is not inside one reply's `value` or `error` makes the
+   outcome of every call `decode`, subject `reply`, with that refusal. Otherwise each call's outcome is its
+   own reply: `result`, the value read at its method's result type; `done`, success; `error`, that envelope.
+   A fault inside a reply's `value` or `error` makes that call's outcome `decode`, subject `reply`, with the
+   refusal at its path from the root of the value or the envelope, and no other call's. A `done` for a
+   method that declares a type is `decode`, subject `reply`, with `InvalidJson` at the empty path; a `result`
+   for a method that declares `nothing` is success, and its value is not read.
+3. Any other status: the body is read as an error envelope, as section 5.7 says for a call, and that one
+   outcome is the outcome of every call. An envelope `refused`, reason `unknownMethod`, at this status means
+   that the server serves no batches and ran nothing (section 11.7).
+
+### 11.7 Sending again, and a server without batches
+
+The rule of section 5.7 holds of each call of a batch as of a call sent alone. A call whose outcome the
+caller does not know (`transport`, or `cancelled` by the server) may be sent again only if its method is
+declared `idempotent`. A call the caller knows did not run (`versionUnsupported`, `decode` with subject
+`arguments`, `refused`) may be sent again whatever its method declares. A call that is sent again keeps its
+key. So a whole batch may be sent again only when every call in it may be: otherwise the caller sends again
+the calls that may be, in a new batch or alone, and the others keep their outcome.
+
+A call answered `versionUnsupported` is sent again under the version section 7.4 chooses, once, as a call of
+a later batch or alone.
+
+A server that does not serve the profile answers the batch with `refused`, reason `unknownMethod`, at check 1,
+so a caller knows that nothing ran. It MAY then send each call alone (section 5), whatever the methods
+declare, and MAY remember not to send that server a batch again.
+
+### 11.8 What goes in a batch
+
+A caller decides which calls travel together. Two rules bound the choice.
+
+- Only calls of methods of shape `call` go in a batch.
+- A batch of one call is a batch, and a server answers it as one. A caller that has one call to send SHOULD
+  send it alone (section 5), since a call alone is a request every server of the core profile reads. A
+  caller that keeps a method out of batches sends each call of it alone.
+
+## 12 Streams
+
+The profile `streaming` (section 8.3) is the wire of a method of shape `stream`: a caller sends one request,
+and the server answers with the method's results, any number of them, in order, as a sequence of
+**frames**. A stream ends once, with a frame that says how.
+
+### 12.1 The request
+
+A method of shape `stream` is called at the route of section 5.1 by the request of section 5.2, with one part
+changed:
+
+| Part | Value |
+|---|---|
+| `Accept` | Optional. When present it admits `application/json-seq`. |
+
+A server makes the checks of section 5.6, with check 4 asking that an `Accept` field, when present, admit
+`application/json-seq`. Every check, and the admission of check 8, is made before the first frame: a request
+that fails one is answered as section 5.5 says, with the status of section 6.8 and one error envelope, and
+is not a stream. A stream has no binary form in this version (section 10.1).
+
+### 12.2 The reply
+
+A server that admits the call answers it with status `200`, `Content-Type: application/json-seq`,
+`Cache-Control: no-store`, and a body that is a sequence of frames, written as the method produces its
+results. The body ends when the last frame has been written.
+
+### 12.3 Frames
+
+The body is a JSON text sequence (RFC 7464) whose texts are canonical: each **frame** is the byte `1E`, the
+canonical text of one frame document, and the byte `0A`. A canonical text holds neither byte (section 2.4),
+so each byte marks a frame's edge and nothing else.
+
+A **frame document** is a union, tagged by `$type` as section 4.8, with three cases:
+
+| `$type` | Is | Members |
+|---|---|---|
+| `item` | One result. | `id`, `value`: the result, as a JSON value at the method's result type. |
+| `end` | The stream ended, and every result was sent. | `id`. |
+| `error` | The stream ended in failure. | `error`: an error envelope (section 6), as a JSON value; `id`. |
+
+`end` and `error` are **terminal**. A stream is any number of `item` frames followed by exactly one terminal
+frame, and nothing after it. A stream with no result is one `end` frame.
+
+The **frame id** `id` is the frame's position in the stream, from zero: the first frame has `id` `0`, and a
+terminal frame's `id` is the number of items before it. It lets a caller check that it has read every frame
+in order, and it is not a point a stream can be resumed from (section 12.6).
+
+An `error` frame's envelope is the one section 6 defines, with the meaning it has for a call: `cancelled`
+when the server abandoned the stream, `rejected` or `declined` when the method failed, and so on. It is sent
+only after the stream has begun. A failure before then is answered as section 12.1 says.
+
+Corpus: `stream/items`, `stream/empty` and `stream/error` are streams of `Catalogue.watch`.
+
+### 12.4 Reading frames
+
+A caller reads a stream as it arrives, frame by frame. Each refusal is at a path whose first step is the
+position of the frame it is in, from zero, and whose other steps are inside that frame's document:
+
+- Bytes before the first `1E`, or a frame whose text does not end with `0A`, or whose text is not read by
+  section 2.6: `InvalidJson` at the frame's position.
+- A frame document that is not an object: `WrongKind` at the frame. No `$type`: `MissingField` at its
+  `$type`; one outside the table: `UnknownTag` there. A member the case requires that is absent:
+  `MissingField` there; an `id` that is not an integer: `WrongKind` there; an `id` that is not the frame's
+  position: `OutOfRange` there. A member a frame does not define is ignored, as section 6.9 ignores one.
+- An item's `value` is read at the method's result type; an `error` frame's `error` as section 6.9 reads an
+  envelope.
+- A frame after a terminal frame: `OutOfRange` at that frame's position.
+- A body that ends with no terminal frame: `MissingField` at the position the terminal frame would have had.
+
+Corpus: `stream/reject-not-framed`, `stream/reject-frame-text`, `stream/reject-case`, `stream/reject-id`,
+`stream/reject-value`, `stream/reject-error`, `stream/reject-after-end` and `stream/reject-unterminated` are
+refused.
+
+### 12.5 What a caller does with a stream
+
+1. No HTTP response arrived: the outcome is `transport` with no `status`. Any status but `200`: the body is
+   read as section 5.7 says, and that is the outcome. Status `200` with another `Content-Type` than
+   `application/json-seq`: `decode`, subject `reply`, `InvalidJson` at the empty path.
+2. Status `200`: each item is delivered to the caller's code as it is read, in order. The stream's outcome is
+   success at an `end` frame, and the envelope at an `error` frame.
+3. A refusal of section 12.4: the caller stops the stream (section 12.6). The items before the refusal have
+   been delivered; the outcome is `decode`, subject `reply`, with the refusal, except a body that ended with
+   no terminal frame, whose outcome is `transport` with no `status`: the connection ended early, and nothing
+   in the frames was wrong.
+
+A caller MAY call a stream again when its outcome is one it does not know the end of (`transport`, or
+`cancelled` by the server) only if the method is declared `idempotent`. A stream called again is a new
+stream: it begins again from its first frame.
+
+### 12.6 Stopping a stream
+
+A caller stops a stream by abandoning its request: it closes the response, or the connection under it. No
+frame says so. A server that sees its reply abandoned MUST stop producing the stream's results and writes
+nothing more. To the caller that stopped it, the stream's outcome is `cancelled`.
+
+A server that abandons a stream it began (it is shutting down, or its own time limit passed) writes an
+`error` frame with the envelope `cancelled` if it can, and then ends the body.
+
+This version does not resume a stream, does not carry one over a WebSocket, and does not put one in a batch.
+
+## 13 Jobs
+
+The profile `jobs` (section 8.3) is the wire of a method of shape `job`: work that outlasts the request that
+starts it. A **job** is a call that answers at once with a handle; the result comes later, to whoever
+watches the job by that handle.
+
+### 13.1 Starting a job
+
+A method of shape `job` is called at the route of section 5.1 by the request of section 5.2. A server makes
+every check of section 5.6, and admits the call as check 8 says, before it starts the job: a request that
+fails one is answered as section 5.5 says, and no job exists. A server that admits the call starts the job
+and answers at once with status `202`, `Content-Type: application/json`, `Cache-Control: no-store`, and a
+body that is the job document (section 13.3) of the job as it stands. A job has no binary form in this
+version (section 10.1).
+
+A caller reads a `202` to a method of shape `job` as a job document; any other status as section 5.7 says.
+Starting a job is a call: the rule of section 5.7 says when it may be sent again, and a key (section 11.4)
+names it across attempts. Two starts are two jobs unless the server keeps the key.
+
+### 13.2 The handle
+
+A **handle** names one job. It is one to 128 characters, each an ASCII letter, a digit, `-` or `_`. The
+server mints it; to a caller it is opaque. A server MUST make a handle that cannot be guessed from other
+handles: one that holds at least 128 bits drawn at random meets this.
+
+A handle is the caller's. A server answers a watch of a handle by a caller other than the one that started
+the job, as the host identifies callers, exactly as it answers a handle it does not hold, so a handle that
+leaks tells another caller nothing.
+
+### 13.3 The job document
+
+A **job document** is a union, tagged by `$type` as section 4.8, with four cases. Each carries the job's
+`handle`.
+
+| `$type` | The job | Members besides `handle` |
+|---|---|---|
+| `queued` | Has not begun. | None. |
+| `running` | Has begun. | `progress`, optionally: a float from 0 to 1, how much of the work is done. |
+| `succeeded` | Ended, and its result is ready. | `result`: the result, as a JSON value at the method's result type. Absent for a method that declares `nothing`. |
+| `failed` | Ended without a result. | `error`: an error envelope (section 6), as a JSON value. |
+
+`succeeded` and `failed` are **terminal**: a job that reaches one never leaves it. Before then a job is
+`queued` or `running`, and moves from `queued` to `running` once. A server that abandons a job ends it
+`failed` with the envelope `cancelled`.
+
+A caller reads a job document by section 2.6 and then strictly in what it requires; a member it does not
+define is ignored, as section 6.9 ignores one. The refusals, at paths from the root of the document:
+
+- Not an object: `WrongKind` at the empty path. No `$type`: `MissingField` at `["$type"]`; one outside the
+  table: `UnknownTag` there.
+- No `handle`: `MissingField` at `["handle"]`; one that is not a string: `WrongKind` there; one that is not
+  of the form of section 13.2: `OutOfRange` there.
+- A `progress` that is not a number: `WrongKind` at `["progress"]`; one outside 0 to 1: `OutOfRange` there.
+- A `succeeded` of a method that declares a type, with no `result`: `MissingField` at `["result"]`. A
+  `result` is read at the method's result type, at paths below `["result"]`; of a method that declares
+  `nothing`, it is not read.
+- A `failed` with no `error`: `MissingField` at `["error"]`. An `error` is read as section 6.9 reads an
+  envelope, at paths below `["error"]`.
+
+Corpus: `job/queued`, `job/running`, `job/running-progress`, `job/succeeded` and `job/failed` are job
+documents of `Catalogue.export`; `job/reject-not-object`, `job/reject-state`, `job/reject-handle-missing`,
+`job/reject-handle`, `job/reject-progress`, `job/reject-result-missing`, `job/reject-result` and
+`job/reject-error` are refused.
+
+### 13.4 The handle document
+
+A **handle document** is one JSON object with one member, `handle`, a handle: `{"handle":H}`. It is the body
+of a watch (section 13.5). A server reads it by section 2.6 and then strictly: a body that is not an object is
+refused `WrongKind` at the empty path; no `handle`, `MissingField` at `["handle"]`; one that is not a string,
+`WrongKind` there; one not of the form of section 13.2, `OutOfRange` there; another member,
+`UndeclaredMember` at that member.
+
+Corpus: `job/handle` is a handle document; `job/reject-handle-document-missing` and
+`job/reject-handle-document-undeclared` are refused.
+
+### 13.5 The watch
+
+A caller follows a job by **watching** it, with one HTTP request to
+
+```
+POST {base}/$watch
+```
+
+| Part | Value |
+|---|---|
+| Method | `POST`. |
+| `Content-Type` | `application/json`, as section 5.2 says. |
+| `Accept` | Optional. When present it admits `application/json-seq`. |
+| Body | The handle document of the job (section 13.4). |
+
+The request carries no `Fuaran-Rpc-Schema` field: the job's result is written under the schema version of
+the request that started it. A server checks a watch as section 5.6 checks a call, with these differences:
+check 1 asks whether it serves the profile `jobs`; check 4 asks that an `Accept` field, when present, admit
+`application/json-seq`; check 5 is not made; check 7 reads the body as a handle document, and refuses it with
+`decode`, subject `arguments`; and check 8 asks whether the caller holds the handle (section 13.2), and
+answers `rejected`, category `notFound`, when it does not.
+
+A watch the server admits is answered as a stream is (section 12.2), with the frames of section 12.3, whose
+items are job documents of the job. The first item is the job as it stands. After it the server sends an
+item at each change of the job's state, a change of `progress` included; it MAY leave out a state that a
+later one has already replaced, and MUST NOT leave out the terminal one. The terminal state is the last item,
+and an `end` frame follows it. An `error` frame ends a watch the server abandons, and says nothing of the job.
+
+Corpus: `stream/watch` is a watch of a job of `Catalogue.export`.
+
+### 13.6 Stopping a watch, and watching again
+
+A caller stops a watch as it stops a stream (section 12.6), and **stopping a watch never cancels the job**:
+the job runs on, and its handle still names it. A caller that watches again with the same handle is
+answered with the job as it then stands, so a caller that kept the handle (in its model, across a reload of
+its own) takes up the job where it is. Watching is a read: a caller MAY watch a job again whenever it likes.
+
+How long a server holds a job after it ends is the host's. A handle the server no longer holds is answered
+`rejected`, category `notFound`.
+
+This version gives a caller no request that cancels a job.
+
 ## Appendix A Decode codes
 
 The codes of a refusal (section 4.13). The set is closed, and the names are written exactly so. They are the
@@ -1295,6 +1754,7 @@ codes of `DecodeCode` in the published `Fuaran.Core.Wire` package.
 |---|---|
 | `0.1.0` | The first version: the contract document and its identity, the value encodings, the HTTP binding of a call, the error envelope, version negotiation, and the profile `core`. |
 | `0.2.0` | The profile `binary` (section 10), which was a reserved name: a binary encoding of the arguments document and the result, and how a request asks for it. The corpus gains the family `binary`, the vector `negotiation/encoding`, and the vector members `document` and `json`. No vector of `0.1.0` changed its bytes, and a host that conformed to `core` still does, with one rule of `0.1.0` narrowed: the status `415` is now the status of check 3 of section 5.6 alone (section 6.8), where a host might have sent it for another failure. |
+| `0.3.0` | The profiles `batching` (section 11), `streaming` (section 12) and `jobs` (section 13), which were reserved names: a batch of calls and its reply, the idempotency key and the field `Fuaran-Rpc-Idempotency-Key`, the frames of a stream, a job's handle, its document and its watch. The corpus gains the families `batch`, `stream` and `job` and the vector members `methods` and, on those families, `document`. No vector of `0.2.0` changed its bytes, and a host that conformed to `core` or `binary` still does. One rule of `0.2.0` changed: the field `Fuaran-Rpc-Idempotency-Key`, which a host of `0.2.0` neither sent nor gave meaning, now has the meaning of section 11.4, and a server that keeps no keys still need give it none. |
 
 Until `1.0.0` a version may change a rule of an earlier one, and this table says so when it does. From
 `1.0.0`, a change that makes a conforming host stop conforming, or a vector change its bytes, raises the

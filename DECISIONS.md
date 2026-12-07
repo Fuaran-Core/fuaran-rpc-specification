@@ -396,3 +396,166 @@ vectors of a profile it does not run, and section 8.5 now says that additions of
 before `1.0.0`, is what the second number is for (D14). Every vector of `0.1.0` has the bytes it had, and a
 host that conformed to `core` under `0.1.0` conforms under `0.2.0` unless it sent status `415` for
 something other than check 3.
+
+## D23. What the three profiles keep of an earlier wire, and what they clean (2026-12-07)
+
+**Decision.** The batching, streaming and job profiles start from what an earlier implementation of the same
+ideas did, keep its shape where the shape was right, and clean what was a property of one host rather than
+of the wire. Nothing here has to match its bytes: that wire is a legacy schema version (section 7.5).
+
+**Kept.**
+
+- A batch is one request to one route, its calls run one after another in order, and each call passes every
+  check it would have passed alone. A failure of one call is that call's answer, not the batch's.
+- A batch that names a stream or a job is refused, since neither shape fits in one answer per call; and a
+  caller whose batch was refused sends its calls one at a time.
+- A stream is one request answered by a sequence of frames: results in order, then one frame that ends it
+  normally or with an error. Each frame carries an id, so a reader can tell it has missed nothing.
+- A job answers at once with a handle that the server mints, a job's result travels with its terminal state,
+  and following a job is a stream of its states that ends at the terminal one. A handle is the caller's: to
+  anyone else it is answered as if it did not exist.
+
+**Cleaned, and why.**
+
+- *A batch element was a route and a body held as a string, and its answer an HTTP status and a body.* Here a
+  call is a method's name, a schema version and the arguments as a document, and a reply is a result, a
+  `done` or an error envelope. A status per element carried nothing the envelope does not, and invited a
+  caller to decide on it (section 5.5); a body held as a string inside JSON is a second escaping of the same
+  text, with no canonical form.
+- *A batch carried one set of request headers for every element.* So an idempotency key sent as a header was
+  shared by every call of the batch, and two calls with one key are one call to a server that keeps keys.
+  Here each call carries its own key (section 11.4), and the schema version is per call, since one header
+  cannot state the versions of calls of different methods.
+- *A batch's bound was a host's option.* Here it is 32 for every host, so a caller never has to learn it.
+- *A whole batch was refused when it named a stream or a job route.* Here the batch is read, and such a call
+  is answered `refused` as an unknown method while the rest run: what decides it is the method's shape, which
+  the server knows, and the same check answers a method the server does not register at all.
+- *A stream was server-sent events.* That grammar has line-oriented fields, a default event name, comments,
+  several line terminators and a payload split across `data:` lines, and its browser reader only sends `GET`.
+  Every request here is a `POST`, so none of that helps, and each of it is a rule a reader must get right.
+  Here a frame is a JSON text sequence (RFC 7464) of canonical texts: one record separator, one canonical
+  text, one line feed, with nothing to normalise.
+- *A stream's frame id joined a correlation id and an index, and the end frame carried an empty object.*
+  Here the id is the frame's position from zero, the terminal frame's id is the number of items, and the
+  two terminal frames are cases of one union with the item. The position is enough to check a stream; a
+  correlation id is the host's to log, not the wire's.
+- *A stream's error frame carried a message alone.* Here it carries the error envelope of section 6, so a
+  stream that ends in failure says why in the same closed set a call does.
+- *A job's status was its own union, with a failure carried as a message, a separate cancelled state, and a
+  progress with no stated range.* Here a job document has four states; a failure carries an envelope, which
+  already has `cancelled`; and progress is a float from 0 to 1.
+- *A job had status, progress and cancel requests at routes of their own beside the method's.* Here there is
+  one: the watch, at one route for every job, because the handle already names the job and the method. A job
+  cannot be cancelled by a caller in this version (D27).
+
+## D24. A batch is a document of calls, and a call in it is the call alone (2026-12-07)
+
+**Decision.** A batch is `{"calls":[...]}` posted to `{base}/$batch`; each call names its method, its schema
+version, its arguments and optionally its key. The server reads the batch strictly and refuses it whole only
+for a fault in the batch itself; whatever depends on the contract (the method, the version, the arguments) is
+each call's own answer. The reply is `{"replies":[...]}`, one tagged reply per call, in order, with status
+`200`.
+
+**Why.** The point of the profile is that a call means the same in a batch as alone, so every check that
+belongs to a call stays with the call and only the checks of the HTTP request belong to the batch. The route
+is a segment that is not an identifier, which section 9 already reserves, so no contract can shadow it. The
+document is an object with one member, rather than a bare array, so that a later version can add a member
+beside `calls` and a reader of this version refuses it loudly rather than misreading it. A server without the
+profile answers `refused` at the route, which tells a caller that nothing ran and that it may send the calls
+alone.
+
+**Alternatives.** Answering a refused batch with a status of its own was not taken: the closed envelope
+already has the case. Running a batch's calls concurrently by default was not taken: a caller that writes then
+reads in one batch must see the write.
+
+## D25. The idempotency key: per call, optional to keep, and never what makes a retry safe (2026-12-07)
+
+**Decision.** A key is one to 256 characters of the URL-unreserved set. It is per call: a member of the call
+in a batch, the field `Fuaran-Rpc-Idempotency-Key` on a call alone. A server may keep keys, and one that
+does answers a repeat from the same caller with what it answered first, and refuses a reused key with other
+arguments. The rule of when a call may be sent again is section 5.7's, unchanged.
+
+**Why.** A caller cannot learn from the wire whether a server keeps keys, so a key cannot be what makes a
+second attempt of a method that is not idempotent safe. Making every batching server keep keys would make a
+server stateful in a way the core profile never asked for. So the key is what lets a server that keeps keys
+answer a repeat cheaply and exactly, and the safety of a retry stays where it was: with the method's
+declaration. A whole batch may then be resent only when every call in it may be. The character set admits a
+key made of a session's nonce, its incarnation, a step and a position joined by full stops, and fits a header
+field without escaping. The field had been reserved since `0.1.0` with no meaning; a server that keeps no keys
+still ignores it, so a host of an earlier version stays conforming.
+
+## D26. A stream is a JSON text sequence of three frame cases (2026-12-07)
+
+**Decision.** A stream's body is `application/json-seq` (RFC 7464): each frame is `1E`, a canonical text,
+`0A`. A frame is `item`, `end` or `error`, its id is its position, and exactly one terminal frame ends the
+stream. Every check and the admission are made before the first frame, so a request that fails is answered
+as a call is. A caller stops a stream by abandoning the request; there is no frame for it, and no resumption.
+
+**Why.** The media type is registered and its framing is a byte that a canonical text cannot hold, so a
+reader splits frames without parsing them and a frame cannot end early. Canonical text makes each frame's
+bytes as fixed as any other document of this text, which is what lets the corpus pin them. Ids that are
+positions check that no frame was lost or repeated and need no state but a counter. A body that ends with no
+terminal frame is told apart from a malformed one: it is a broken connection, whose outcome is `transport`,
+while a malformed frame is `decode` of the reply. Resumption would need the server to keep what it sent and
+the frame ids to mean a point to resume from; neither is needed to call a stream once, and the phase that
+asked for the profile put it out of scope. A WebSocket binding would be a second framing of the same frames,
+and nothing here needs it.
+
+## D27. A job is a call that answers a handle, and its watch is a stream of job documents (2026-12-07)
+
+**Decision.** Starting a job is the method's call, answered `202` with the job document. A job document is
+`queued`, `running` (with an optional progress from 0 to 1), `succeeded` (with the result, absent for
+`nothing`) or `failed` (with an envelope), each with the handle. The watch is `POST {base}/$watch` with a
+handle document, answered with the frames of section 12.3 whose items are job documents, ending after the
+terminal state. Stopping a watch never cancels the job, and watching again re-attaches. A caller has no
+request that cancels a job in this version.
+
+**Why.** A job's start is an ordinary call, so it is checked, admitted, negotiated and retried exactly as a
+call is, and its failures before it starts are ordinary envelopes. Answering with the whole document rather
+than a bare handle tells the caller the state the job is in without a second request. One watch route serves
+every job because the handle names the job and, through it, the method and the schema version of its result.
+Making the watch a stream reuses one framing for both profiles, and its first item being the present state is
+what makes re-attaching the same act as attaching. A cancel request would need a decision this text does not
+yet have: whether a job a caller cancels may still have run, which is a different outcome from a call's
+`cancelled`. A server that abandons a job says so with `failed` and the envelope `cancelled`.
+
+A handle is drawn at random and scoped to its caller because it is a capability: anyone who holds it may read
+the result. A handle of another caller is answered as an unknown one so that holding a stolen handle tells
+nothing.
+
+## D28. The three profiles are JSON alone in this version (2026-12-07)
+
+**Decision.** A batch and its reply, a stream's frames, a job document and a handle document have no binary
+form. A server of the profile `binary` answers such a request in `application/cbor` with `415` at check 3.
+
+**Why.** Each of these documents carries other documents inside it: arguments, results, envelopes. A binary
+form would need a framing of its own for each, and would need the binary profile's rule that a binary
+document is the image of a canonical text to be extended to documents whose parts may be of either
+encoding. The status `415` is the one that tells a caller that nothing ran (D20), so a caller that tried the
+binary encoding falls back without risk. A later version can add a binary form beside the text, as section 10
+was added beside section 5.
+
+## D29. The corpus of the three profiles (2026-12-07)
+
+**Decision.** Three families: `batch` (batches and batch replies, with a table of how a server answers each
+call), `stream` (streams and watches, in `.seq` files of frames) and `job` (job documents and handle
+documents). A batch reply vector names the methods of the calls it answers in a manifest member `methods`, and
+a `document` member says which document a vector of each family is. A refusal's path in these families is
+from the root of the whole file, and in a stream its first step is the frame's position. The table of calls
+compares an envelope with its sentences free. The manifest's `formatVersion` stays `1`.
+
+**Why.** A batch reply cannot be read without knowing the types of its calls' results, and the manifest is
+where every other such fact is kept. A stream is not one JSON text, so it is a file of its own kind, and
+`corpus/.gitattributes` keeps a checkout from rewriting its line feeds. The table of calls holds what a
+server decides about each call before it runs any, which is the part of section 11.3 a harness can check
+without running a method; the messages are free because section 6 makes every message free. Every addition is
+a new family, kind of file or member, which section 8.5 says a harness ignores, so the format version holds.
+
+## D30. Version 0.3.0 (2026-12-07)
+
+**Decision.** This is version `0.3.0`.
+
+**Why.** Three profiles were added, which is what the second number is for before `1.0.0` (D14). Every vector
+of `0.2.0` has the bytes it had, and a host that conformed to `core` or `binary` under `0.2.0` conforms under
+`0.3.0`. The field `Fuaran-Rpc-Idempotency-Key` gained a meaning (D25); a server that keeps no keys still
+gives it none.

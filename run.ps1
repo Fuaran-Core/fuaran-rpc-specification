@@ -207,6 +207,31 @@ if (-not $SkipSelfTest) {
         Test-Red "the encoding table expects another answer than the rule gives" "emit.mjs" -Marker "REFERENCE" -Change {
             & $rewrite "tools/vectors.mjs" '{ contentType: "application/cbor", serves: false, status: 415 }' '{ contentType: "application/cbor", serves: false, status: 406 }'
         }
+        # The batch, stream and job families (sections 11 to 13): a stream is frames, the rest are texts.
+        Test-Red "a stream fixture's bytes change (emitter)" "emit.mjs" -Marker "DIFFERS" -Change {
+            & $appendByte "corpus/stream/items.seq"
+        }
+        Test-Red "a frame is not canonical text" "check-manifest.mjs" -Marker "not canonical text" -Change {
+            & $rewrite "corpus/stream/items.seq" '{"$type":"end","id":2}' '{"$type":"end", "id":2}'
+        }
+        Test-Red "a checkout may rewrite a stream fixture" "check-manifest.mjs" -Marker "*.seq" -Change {
+            [System.IO.File]::WriteAllText((& $in "corpus/.gitattributes"), "*.cbor -text`n")
+        }
+        Test-Red "a batch reply vector does not name the calls it answers" "check-manifest.mjs" -Marker "'methods'" -Change {
+            & $rewrite "corpus/manifest.json" '"document": "replies",' '"document": "batch",'
+        }
+        Test-Red "the batch bound moves" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/profiles.mjs" 'MAX_CALLS = 32' 'MAX_CALLS = 33'
+        }
+        Test-Red "the call table expects another answer than the rule gives" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/vectors.mjs" '{ requested: 1, served: [2] }' '{ requested: 1, served: [1, 2] }'
+        }
+        Test-Red "the frame reader stops checking a frame's id" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/profiles.mjs" 'if (id !== k) refuse(' 'if (false) refuse('
+        }
+        Test-Red "the job reader stops bounding progress" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/profiles.mjs" '(p.value >= 0 && p.value <= 1)' '(p.value >= 0)'
+        }
         Test-Red "a file names something private" "check-publication.mjs" -Marker "PUBLIC" -Change {
             # Assembled here so that this script does not itself hold what the sweep refuses.
             $word = "cook" + "book"

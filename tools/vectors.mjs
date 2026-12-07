@@ -711,4 +711,365 @@ const binary = [
   refused("result-undeclared-member", "result", "Catalogue.get", 2, { item: m({ ...bootsItem, colour: "red" }) }, "UndeclaredMember", ["colour"], "10.4", "A record result with an entry that names no field."),
 ];
 
-export const families = { contract, request, reply, error, negotiation, binary };
+
+// --- batch, stream, job (sections 11 to 13) ----------------------------------------------------------
+
+const bootsText = '{"id":"i-1","label":"Boots","price":"12.5","status":"Open","tags":["new","sale"]}';
+const both = ["caller", "server"];
+const batchReject = (name, text, code, path, description) => ({
+  id: `batch/reject-request-${name}`,
+  kind: "reject",
+  document: "batch",
+  roles: ["server"],
+  clause: "11.2",
+  text,
+  expected: { code, path },
+  description,
+});
+const countCall = '{"arguments":{},"method":"Catalogue.count","schema":1}';
+const replyMethods = ["Catalogue.get", "Catalogue.count"];
+const replyReject = (name, text, code, path, description) => ({
+  id: `batch/reject-reply-${name}`,
+  kind: "reject",
+  document: "replies",
+  methods: replyMethods,
+  roles: ["caller"],
+  clause: "11.5",
+  text,
+  expected: { code, path },
+  description,
+});
+const refusedCall = { case: "refused", fields: { message: "", reason: "unknownMethod" } };
+const argumentsFault = (code, path) => ({
+  case: "decode",
+  fields: { errors: [{ code, expected: "", message: "", path }], subject: "arguments" },
+});
+
+const batch = [
+  {
+    id: "batch/request-three",
+    kind: "round-trip",
+    document: "batch",
+    roles: both,
+    clause: "11.2",
+    value: {
+      calls: [
+        { method: "Catalogue.get", schema: 2, arguments: { id: "i-1" }, key: "n0Qz7.1.4.0" },
+        { method: "Catalogue.count", schema: 2, arguments: {} },
+        { method: "Catalogue.put", schema: 2, arguments: { item: boots }, key: "n0Qz7.1.4.2" },
+      ],
+    },
+    description:
+      "Three calls in one batch, in the order they run: a read with a key, a read without one, and a write with its own key. Each call states its own schema version.",
+  },
+  {
+    id: "batch/request-one",
+    kind: "round-trip",
+    document: "batch",
+    roles: both,
+    clause: "11.2",
+    value: { calls: [{ method: "Catalogue.find", schema: 1, arguments: { filter: u("All"), limit: 20 }, key: "k-1" }] },
+    description: "A batch of one call: a batch like any other. Its arguments document leaves the default limit out.",
+  },
+  batchReject("not-object", "[]", "WrongKind", [], "A batch that is an array of calls, not an object."),
+  batchReject("undeclared", `{"calls":[${countCall}],"version":1}`, "UndeclaredMember", ["version"], "A batch with a member beside calls."),
+  batchReject("calls-missing", "{}", "MissingField", ["calls"], "A batch with no calls member."),
+  batchReject("empty", '{"calls":[]}', "OutOfRange", ["calls"], "A batch of no call."),
+  batchReject(
+    "too-long",
+    `{"calls":[${Array(33).fill(countCall).join(",")}]}`,
+    "LimitExceeded",
+    ["calls"],
+    "A batch of 33 calls, one past the bound every host reads.",
+  ),
+  batchReject("call-kind", '{"calls":["Catalogue.count"]}', "WrongKind", ["calls", 0], "A call that is a string, not an object."),
+  batchReject("method-missing", '{"calls":[{"arguments":{},"schema":1}]}', "MissingField", ["calls", 0, "method"], "A call that names no method."),
+  batchReject(
+    "method-name",
+    '{"calls":[{"arguments":{},"method":"Catalogue/count","schema":1}]}',
+    "OutOfRange",
+    ["calls", 0, "method"],
+    "A method written as a route, not as a method's name.",
+  ),
+  batchReject(
+    "schema",
+    '{"calls":[{"arguments":{},"method":"Catalogue.count","schema":0}]}',
+    "OutOfRange",
+    ["calls", 0, "schema"],
+    "A schema version of zero.",
+  ),
+  batchReject(
+    "key",
+    '{"calls":[{"arguments":{},"key":"two words","method":"Catalogue.count","schema":1}]}',
+    "OutOfRange",
+    ["calls", 0, "key"],
+    "A key holding a space, which no key holds.",
+  ),
+  batchReject(
+    "call-undeclared",
+    '{"calls":[{"arguments":{},"method":"Catalogue.count","route":"Catalogue/count","schema":1}]}',
+    "UndeclaredMember",
+    ["calls", 0, "route"],
+    "A call with a member the batch does not define.",
+  ),
+  {
+    id: "batch/calls",
+    kind: "table",
+    roles: ["server"],
+    clause: "11.3",
+    cases: [
+      { call: { arguments: { id: "i-1" }, method: "Catalogue.get", schema: 2 }, arguments: { id: "i-1" } },
+      { call: { arguments: { filter: { $type: "All" } }, method: "Catalogue.find", schema: 1 }, arguments: { filter: u("All"), limit: 20 } },
+      { call: { arguments: { filter: { $type: "All" } }, method: "Catalogue.watch", schema: 1 }, error: refusedCall },
+      { call: { arguments: {}, method: "Catalogue.export", schema: 1 }, error: refusedCall },
+      { call: { arguments: {}, method: "Catalogue.remove", schema: 1 }, error: refusedCall },
+      { call: { arguments: {}, method: "Inventory.count", schema: 1 }, error: refusedCall },
+      {
+        call: { arguments: { item: { id: "i-2", price: "0", status: "Closed", tags: [] } }, method: "Catalogue.put", schema: 1 },
+        error: { case: "versionUnsupported", fields: { requested: 1, served: [2] } },
+      },
+      { call: { arguments: {}, method: "Catalogue.get", schema: 2 }, error: argumentsFault("MissingField", ["id"]) },
+      { call: { arguments: ["i-1"], method: "Catalogue.get", schema: 2 }, error: argumentsFault("WrongKind", []) },
+      { call: { arguments: { all: true }, method: "Catalogue.count", schema: 1 }, error: argumentsFault("UndeclaredMember", ["all"]) },
+    ],
+    description:
+      "How a server answers each call of a batch it has read: the arguments it runs the call with, or the envelope it answers instead. A method of shape stream or job, or one the contract does not declare, is refused; a version the method does not serve is unsupported; arguments that do not read are refused as a call's would be.",
+  },
+  {
+    id: "batch/reply-three",
+    kind: "round-trip",
+    document: "replies",
+    methods: ["Catalogue.get", "Catalogue.put", "Catalogue.count"],
+    roles: both,
+    clause: "11.5",
+    value: {
+      replies: [
+        u("result", { value: boots }),
+        u("done"),
+        u("error", { error: u("rejected", { category: "rateLimit", message: "", retryAfterSeconds: 30 }) }),
+      ],
+    },
+    description: "The reply to three calls, in their order: a result, a write that answers nothing, and a call that failed with its own envelope.",
+  },
+  replyReject("not-object", "[]", "WrongKind", [], "A batch reply that is an array of replies, not an object."),
+  replyReject(
+    "length",
+    `{"replies":[{"$type":"result","value":${bootsText}}]}`,
+    "OutOfRange",
+    ["replies"],
+    "One reply to two calls: a short reply pairs no call with its answer.",
+  ),
+  replyReject(
+    "case",
+    '{"replies":[{"$type":"ok"},{"$type":"result","value":3}]}',
+    "UnknownTag",
+    ["replies", 0, "$type"],
+    "A reply of a case the batch reply does not define.",
+  ),
+  replyReject(
+    "value-missing",
+    '{"replies":[{"$type":"result"},{"$type":"result","value":3}]}',
+    "MissingField",
+    ["replies", 0, "value"],
+    "A result with no value.",
+  ),
+  replyReject(
+    "value",
+    `{"replies":[{"$type":"result","value":${bootsText}},{"$type":"result","value":"3"}]}`,
+    "WrongKind",
+    ["replies", 1, "value"],
+    "A string where the second call's result is an int: that call's fault, at its path inside the reply.",
+  ),
+  replyReject(
+    "error",
+    `{"replies":[{"$type":"result","value":${bootsText}},{"$type":"error","error":{"$type":"refused","message":""}}]}`,
+    "MissingField",
+    ["replies", 1, "error", "reason"],
+    "An envelope that does not read: a refused with no reason.",
+  ),
+];
+
+const RS = "\u001e";
+const frame = (text) => `${RS}${text}\n`;
+const streamReject = (name, text, code, path, description) => ({
+  id: `stream/reject-${name}`,
+  kind: "reject",
+  document: "stream",
+  method: "Catalogue.watch",
+  schema: 1,
+  roles: ["caller"],
+  clause: "12.4",
+  text,
+  expected: { code, path },
+  description,
+});
+const handle = "jQ7xL2r9mWvBn4KtZp0sYd";
+const exported = "504b0304";
+
+const stream = [
+  {
+    id: "stream/items",
+    kind: "round-trip",
+    document: "stream",
+    method: "Catalogue.watch",
+    schema: 1,
+    roles: both,
+    clause: "12.3",
+    value: [
+      u("item", { id: 0, value: boots }),
+      u("item", { id: 1, value: { id: "i-2", price: "0", status: "Closed", tags: [] } }),
+      u("end", { id: 2 }),
+    ],
+    description: "Two results of a stream and its end. Each frame's id is its position, and the end frame's id is the number of items.",
+  },
+  {
+    id: "stream/empty",
+    kind: "round-trip",
+    document: "stream",
+    method: "Catalogue.watch",
+    schema: 1,
+    roles: both,
+    clause: "12.3",
+    value: [u("end", { id: 0 })],
+    description: "A stream with no result: one end frame.",
+  },
+  {
+    id: "stream/error",
+    kind: "round-trip",
+    document: "stream",
+    method: "Catalogue.watch",
+    schema: 1,
+    roles: both,
+    clause: "12.3",
+    value: [u("item", { id: 0, value: boots }), u("error", { error: u("cancelled"), id: 1 })],
+    description: "A stream the server abandoned after one result: an error frame carrying the envelope cancelled.",
+  },
+  streamReject("not-framed", '{"$type":"end","id":0}\n', "InvalidJson", [0], "A frame with no record separator before it."),
+  streamReject("frame-text", frame('{"$type":"end"'), "InvalidJson", [0], "A frame whose text is not a JSON text."),
+  streamReject("case", frame('{"$type":"done","id":0}'), "UnknownTag", [0, "$type"], "A frame of a case the stream does not define."),
+  streamReject(
+    "id",
+    frame(`{"$type":"item","id":0,"value":${bootsText}}`) + frame('{"$type":"end","id":5}'),
+    "OutOfRange",
+    [1, "id"],
+    "An end frame whose id is not its position.",
+  ),
+  streamReject(
+    "value",
+    frame('{"$type":"item","id":0,"value":{"id":"i-1"}}') + frame('{"$type":"end","id":1}'),
+    "MissingField",
+    [0, "value", "price"],
+    "An item whose value is not a result: a record without its required fields.",
+  ),
+  streamReject(
+    "error",
+    frame('{"$type":"error","error":{"$type":"never"},"id":0}'),
+    "UnknownTag",
+    [0, "error", "$type"],
+    "An error frame whose envelope is of no case.",
+  ),
+  streamReject(
+    "after-end",
+    frame('{"$type":"end","id":0}') + frame('{"$type":"end","id":1}'),
+    "OutOfRange",
+    [1],
+    "A frame after the terminal frame.",
+  ),
+  streamReject(
+    "unterminated",
+    frame(`{"$type":"item","id":0,"value":${bootsText}}`),
+    "MissingField",
+    [1],
+    "A body that ends after an item with no terminal frame: the connection ended early.",
+  ),
+  {
+    id: "stream/watch",
+    kind: "round-trip",
+    document: "watch",
+    method: "Catalogue.export",
+    schema: 1,
+    profile: "jobs",
+    roles: both,
+    clause: "13.5",
+    value: [
+      u("item", { id: 0, value: u("queued", { handle }) }),
+      u("item", { id: 1, value: u("running", { handle, progress: f(0.5) }) }),
+      u("item", { id: 2, value: u("succeeded", { handle, result: exported }) }),
+      u("end", { id: 3 }),
+    ],
+    description: "The watch of a job: its state as it stands, each change, the terminal state, and the end of the watch.",
+  },
+];
+
+const jobDoc = (name, value, description) => ({
+  id: `job/${name}`,
+  kind: "round-trip",
+  document: "job",
+  method: "Catalogue.export",
+  schema: 1,
+  roles: both,
+  clause: "13.3",
+  value,
+  description,
+});
+const jobReject = (name, text, code, path, description) => ({
+  id: `job/reject-${name}`,
+  kind: "reject",
+  document: "job",
+  method: "Catalogue.export",
+  schema: 1,
+  roles: ["caller"],
+  clause: "13.3",
+  text,
+  expected: { code, path },
+  description,
+});
+const handleReject = (name, text, code, path, description) => ({
+  id: `job/reject-handle-document-${name}`,
+  kind: "reject",
+  document: "handle",
+  roles: ["server"],
+  clause: "13.4",
+  text,
+  expected: { code, path },
+  description,
+});
+
+const job = [
+  jobDoc("queued", u("queued", { handle }), "A job that has not begun."),
+  jobDoc("running", u("running", { handle }), "A job that has begun, saying nothing of its progress."),
+  jobDoc("running-progress", u("running", { handle, progress: f(0.25) }), "A job a quarter done."),
+  jobDoc("succeeded", u("succeeded", { handle, result: exported }), "A job that ended with its result, at the method's result type."),
+  jobDoc(
+    "failed",
+    u("failed", { error: u("rejected", { category: "system", message: "the store did not answer" }), handle }),
+    "A job that ended without a result, with the envelope that says why.",
+  ),
+  jobReject("not-object", '"j1"', "WrongKind", [], "A job document that is a bare handle."),
+  jobReject("state", '{"$type":"paused","handle":"j1"}', "UnknownTag", ["$type"], "A state the job document does not define."),
+  jobReject("handle-missing", '{"$type":"queued"}', "MissingField", ["handle"], "A job document with no handle."),
+  jobReject("handle", '{"$type":"queued","handle":"j/1"}', "OutOfRange", ["handle"], "A handle holding a solidus, which no handle holds."),
+  jobReject("progress", '{"$type":"running","handle":"j1","progress":1.5}', "OutOfRange", ["progress"], "A progress above 1."),
+  jobReject("result-missing", '{"$type":"succeeded","handle":"j1"}', "MissingField", ["result"], "A job that succeeded with no result, though its method declares one."),
+  jobReject("result", '{"$type":"succeeded","handle":"j1","result":3}', "WrongKind", ["result"], "A result that is a number where the method's result is bytes."),
+  jobReject(
+    "error",
+    '{"$type":"failed","error":{"$type":"rejected","message":""},"handle":"j1"}',
+    "MissingField",
+    ["error", "category"],
+    "A failed job whose envelope does not read: a rejected with no category.",
+  ),
+  {
+    id: "job/handle",
+    kind: "round-trip",
+    document: "handle",
+    roles: both,
+    clause: "13.4",
+    value: { handle },
+    description: "The handle document a watch sends.",
+  },
+  handleReject("missing", "{}", "MissingField", ["handle"], "A handle document with no handle."),
+  handleReject("undeclared", `{"handle":"j1","method":"Catalogue.export"}`, "UndeclaredMember", ["method"], "A handle document with a member beside the handle."),
+];
+
+export const families = { contract, request, reply, error, negotiation, binary, batch, stream, job };

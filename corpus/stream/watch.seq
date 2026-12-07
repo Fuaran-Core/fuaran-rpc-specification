@@ -1,0 +1,4 @@
+{"$type":"item","id":0,"value":{"$type":"queued","handle":"jQ7xL2r9mWvBn4KtZp0sYd"}}
+{"$type":"item","id":1,"value":{"$type":"running","handle":"jQ7xL2r9mWvBn4KtZp0sYd","progress":0.5}}
+{"$type":"item","id":2,"value":{"$type":"succeeded","handle":"jQ7xL2r9mWvBn4KtZp0sYd","result":"UEsDBA=="}}
+{"$type":"end","id":3}
