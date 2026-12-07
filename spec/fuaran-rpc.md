@@ -119,7 +119,7 @@ a text that differs from canonical text only in:
 - white space (space, horizontal tab, line feed, carriage return) between tokens;
 - the order of an object's members;
 - the escapes of a string: any escape RFC 8259 allows, with hexadecimal digits in either case;
-- the spelling of a float: any number token RFC 8259 allows whose nearest double is finite.
+- the spelling of a float: any number token RFC 8259 allows, but for the two the next list refuses.
 
 A host MUST refuse, with the code `InvalidJson` at the empty path:
 
