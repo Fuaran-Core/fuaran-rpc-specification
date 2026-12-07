@@ -1,0 +1,1 @@
+{"$type":"refused","message":"writes are closed while the catalogue is audited","reason":"policy"}

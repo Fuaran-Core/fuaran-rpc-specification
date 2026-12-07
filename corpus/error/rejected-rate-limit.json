@@ -1,0 +1,1 @@
+{"$type":"rejected","category":"rateLimit","message":"ten calls a minute","retryAfterSeconds":30}

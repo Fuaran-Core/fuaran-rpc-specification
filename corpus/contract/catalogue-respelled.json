@@ -1,0 +1,511 @@
+{
+  "version": 1,
+  "kinds": [],
+  "nodeFields": [],
+  "defaults": [],
+  "records": [
+    {
+      "name": "Item",
+      "fields": [
+        {
+          "name": "id",
+          "type": {
+            "$type": "str"
+          },
+          "optionality": {
+            "$type": "required"
+          }
+        },
+        {
+          "name": "price",
+          "type": {
+            "$type": "decimal"
+          },
+          "optionality": {
+            "$type": "required"
+          }
+        },
+        {
+          "name": "status",
+          "type": {
+            "$type": "enum",
+            "name": "Status"
+          },
+          "optionality": {
+            "$type": "required"
+          }
+        },
+        {
+          "name": "tags",
+          "type": {
+            "$type": "set",
+            "of": {
+              "$type": "str"
+            }
+          },
+          "optionality": {
+            "$type": "required"
+          }
+        },
+        {
+          "name": "label",
+          "type": {
+            "$type": "str"
+          },
+          "optionality": {
+            "$type": "optional"
+          }
+        }
+      ]
+    }
+  ],
+  "enums": [
+    {
+      "name": "Status",
+      "cases": [
+        "Open",
+        "Closed"
+      ]
+    }
+  ],
+  "unions": [
+    {
+      "name": "Filter",
+      "params": [],
+      "cases": [
+        {
+          "tag": "ByStatus",
+          "fields": [
+            {
+              "name": "status",
+              "type": {
+                "$type": "enum",
+                "name": "Status"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            }
+          ]
+        },
+        {
+          "tag": "All",
+          "fields": []
+        }
+      ]
+    }
+  ],
+  "harden": {
+    "gatedKind": "",
+    "placeholderKind": "",
+    "placeholderField": "",
+    "textLiteralCase": "",
+    "textLiteralField": "",
+    "valueLiteralCase": "",
+    "valueLiteralField": "",
+    "transparentUnions": []
+  },
+  "contracts": [
+    {
+      "name": "Catalogue",
+      "doc": "Read and maintain a catalogue of items.",
+      "methods": [
+        {
+          "id": "get",
+          "doc": "One item by its id.",
+          "arguments": [
+            {
+              "name": "id",
+              "type": {
+                "$type": "str"
+              },
+              "optionality": {
+                "$type": "required"
+              },
+              "constraint": {
+                "$type": "lengthBetween",
+                "min": 1,
+                "max": 64
+              },
+              "doc": "The item's id."
+            }
+          ],
+          "result": {
+            "$type": "record",
+            "name": "Item"
+          },
+          "effect": {
+            "host": "readsHost",
+            "determinism": "deterministic"
+          },
+          "readPolicy": {
+            "$type": "cached",
+            "seconds": 30
+          },
+          "idempotent": true,
+          "authority": [
+            "reader"
+          ],
+          "serves": [
+            2,
+            1
+          ]
+        },
+        {
+          "id": "find",
+          "doc": "The items a filter admits, a page at a time.",
+          "arguments": [
+            {
+              "name": "filter",
+              "type": {
+                "$type": "union",
+                "name": "Filter",
+                "args": []
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "limit",
+              "type": {
+                "$type": "int"
+              },
+              "optionality": {
+                "$type": "omitDefault",
+                "default": {
+                  "$type": "int",
+                  "value": 20
+                }
+              },
+              "constraint": {
+                "$type": "intBetween",
+                "min": 1,
+                "max": 100
+              }
+            },
+            {
+              "name": "after",
+              "type": {
+                "$type": "str"
+              },
+              "optionality": {
+                "$type": "optional"
+              }
+            }
+          ],
+          "result": {
+            "$type": "list",
+            "of": {
+              "$type": "record",
+              "name": "Item"
+            }
+          },
+          "effect": {
+            "host": "readsHost",
+            "determinism": "deterministic"
+          },
+          "authority": [
+            "reader"
+          ],
+          "serves": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "put",
+          "doc": "Add an item, or replace the item of the same id.",
+          "arguments": [
+            {
+              "name": "item",
+              "type": {
+                "$type": "record",
+                "name": "Item"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "note",
+              "type": {
+                "$type": "str"
+              },
+              "optionality": {
+                "$type": "optional"
+              }
+            }
+          ],
+          "result": {
+            "$type": "nothing"
+          },
+          "effect": {
+            "host": "writesHost",
+            "determinism": "clock"
+          },
+          "destination": true,
+          "readPolicy": {
+            "$type": "invalidates",
+            "methods": [
+              "get",
+              "find"
+            ]
+          },
+          "idempotent": true,
+          "authority": [
+            "writer",
+            "reader"
+          ],
+          "record": {
+            "arguments": true,
+            "result": false
+          },
+          "auditKind": "catalogue.write",
+          "rateLimit": {
+            "calls": 10,
+            "seconds": 60
+          },
+          "serves": [
+            2
+          ]
+        },
+        {
+          "id": "count",
+          "doc": "How many items the catalogue holds.",
+          "arguments": [],
+          "result": {
+            "$type": "int"
+          },
+          "effect": {
+            "host": "readsHost",
+            "determinism": "deterministic"
+          },
+          "authority": [
+            "reader"
+          ],
+          "serves": [
+            1,
+            2
+          ],
+          "shape": "call",
+          "destination": false,
+          "idempotent": false,
+          "readPolicy": {
+            "$type": "unstated"
+          },
+          "record": {
+            "arguments": false,
+            "result": false
+          }
+        },
+        {
+          "id": "probe",
+          "doc": "Describe one value of each scalar and collection type.",
+          "arguments": [
+            {
+              "name": "count",
+              "type": {
+                "$type": "int"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "ratio",
+              "type": {
+                "$type": "float"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "flag",
+              "type": {
+                "$type": "bool"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "status",
+              "type": {
+                "$type": "enum",
+                "name": "Status"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "big",
+              "type": {
+                "$type": "int64"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "amount",
+              "type": {
+                "$type": "decimal"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "blob",
+              "type": {
+                "$type": "bytes"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "at",
+              "type": {
+                "$type": "timeOfDay"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "wait",
+              "type": {
+                "$type": "duration"
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "pair",
+              "type": {
+                "$type": "tuple",
+                "of": [
+                  {
+                    "$type": "str"
+                  },
+                  {
+                    "$type": "int"
+                  }
+                ]
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "byDay",
+              "type": {
+                "$type": "keyedMap",
+                "keys": {
+                  "$type": "int"
+                },
+                "values": {
+                  "$type": "str"
+                }
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "names",
+              "type": {
+                "$type": "map",
+                "values": {
+                  "$type": "str"
+                }
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            },
+            {
+              "name": "tags",
+              "type": {
+                "$type": "set",
+                "of": {
+                  "$type": "str"
+                }
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            }
+          ],
+          "result": {
+            "$type": "str"
+          },
+          "effect": {
+            "host": "pure",
+            "determinism": "deterministic"
+          },
+          "authority": [
+            "anyone"
+          ],
+          "serves": [
+            1
+          ]
+        },
+        {
+          "id": "watch",
+          "arguments": [
+            {
+              "name": "filter",
+              "type": {
+                "$type": "union",
+                "name": "Filter",
+                "args": []
+              },
+              "optionality": {
+                "$type": "required"
+              }
+            }
+          ],
+          "result": {
+            "$type": "record",
+            "name": "Item"
+          },
+          "shape": "stream",
+          "effect": {
+            "host": "readsHost",
+            "determinism": "network"
+          },
+          "authority": [
+            "reader"
+          ],
+          "serves": [
+            1
+          ]
+        },
+        {
+          "id": "export",
+          "arguments": [],
+          "result": {
+            "$type": "bytes"
+          },
+          "shape": "job",
+          "effect": {
+            "host": "readsHost",
+            "determinism": "deterministic"
+          },
+          "authority": [
+            "reader"
+          ],
+          "serves": [
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "served": [1, 2],
+  "requested": 3,
+  "$type": "versionUnsupported"
+}

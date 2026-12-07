@@ -1,0 +1,2745 @@
+{
+  "formatVersion": 1,
+  "specification": "Fuaran.RPC",
+  "specificationVersion": "0.1.0",
+  "profiles": [
+    {
+      "name": "core",
+      "roles": ["caller", "server"]
+    }
+  ],
+  "contract": {
+    "vector": "contract/catalogue",
+    "file": "contract/catalogue.json",
+    "identity": "sha256:57c7ede973b7e24725b66a5520a0a74c19c2e8f4387c27a05ac000d9e63aa382"
+  },
+  "vectors": [
+    {
+      "id": "contract/catalogue",
+      "family": "contract",
+      "kind": "hash",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.8",
+      "file": "contract/catalogue.json",
+      "sha256": "57c7ede973b7e24725b66a5520a0a74c19c2e8f4387c27a05ac000d9e63aa382",
+      "description": "The fixture contract document in canonical text. Its identity is the digest of these bytes.",
+      "identity": "sha256:57c7ede973b7e24725b66a5520a0a74c19c2e8f4387c27a05ac000d9e63aa382"
+    },
+    {
+      "id": "contract/catalogue-respelled",
+      "family": "contract",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "3.8",
+      "file": "contract/catalogue-respelled.json",
+      "sha256": "629a2b3ec70ce4dc8fc3da20d1c33b3fe08c1e7e17c8dd399ef3e20625bd7d3d",
+      "description": "The same declaration with white space, members and collections out of canonical order, and one method's defaults written out. It has the identity of contract/catalogue.",
+      "canonical": "contract/catalogue",
+      "identity": "sha256:57c7ede973b7e24725b66a5520a0a74c19c2e8f4387c27a05ac000d9e63aa382"
+    },
+    {
+      "id": "request/get",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.3",
+      "file": "request/get.json",
+      "sha256": "178782884cddf7457911b28f3c274f9cd4bf62fdd3dbb2d0a2c9374e297ef856",
+      "description": "One required argument, bound at its name.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "value": {
+        "id": "i-1"
+      }
+    },
+    {
+      "id": "request/count",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.3",
+      "file": "request/count.json",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "description": "A method that declares no argument: the arguments document is the empty object.",
+      "method": "Catalogue.count",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/count",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {}
+    },
+    {
+      "id": "request/find-defaults",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.3",
+      "file": "request/find-defaults.json",
+      "sha256": "83b6012a66347e4ab837e97a611597de9496d42b75f1ea003baf34b4346084a8",
+      "description": "An omitDefault argument at its declared default and an optional argument that is absent: neither is written.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {
+        "filter": {
+          "case": "All",
+          "fields": {}
+        },
+        "limit": 20
+      }
+    },
+    {
+      "id": "request/find-all-arguments",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.3",
+      "file": "request/find-all-arguments.json",
+      "sha256": "0c507b6bdfca8f781948822c644b6e3ba852bfb7919c7c7040a9739645c240e5",
+      "description": "Every argument written; the members are in canonical order, not declared order.",
+      "method": "Catalogue.find",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "value": {
+        "filter": {
+          "case": "ByStatus",
+          "fields": {
+            "status": "Closed"
+          }
+        },
+        "limit": 50,
+        "after": "i-9"
+      }
+    },
+    {
+      "id": "request/put",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.3",
+      "file": "request/put.json",
+      "sha256": "1f76b57f27b0e4f277c0226d8fdc07074999c4c834f19fedf64ec5e87248e776",
+      "description": "A record argument with a set inside it, and a string that holds a control character.",
+      "method": "Catalogue.put",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/put",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "value": {
+        "item": {
+          "id": "i-1",
+          "price": "12.5",
+          "status": "Open",
+          "tags": ["sale", "new"],
+          "label": "Boots"
+        },
+        "note": "line one\nline two"
+      }
+    },
+    {
+      "id": "request/put-optional-absent",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.3",
+      "file": "request/put-optional-absent.json",
+      "sha256": "b3e4ec194ae4292bf4f279f7b49777d4f044c093b9e10c8e64ea8fb8e8ed9ca2",
+      "description": "An optional record field and an optional argument, both absent; an empty set.",
+      "method": "Catalogue.put",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/put",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "value": {
+        "item": {
+          "id": "i-2",
+          "price": "0",
+          "status": "Closed",
+          "tags": []
+        }
+      }
+    },
+    {
+      "id": "request/probe",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "4",
+      "file": "request/probe.json",
+      "sha256": "019bc34e9fec232bcd6d16be3573f506e46f3a45433f264822ad6142e6f3ad82",
+      "description": "One value of every scalar and collection type, in an ordinary range.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {
+        "count": -7,
+        "ratio": 0.1,
+        "flag": true,
+        "status": "Open",
+        "big": "9007199254740993",
+        "amount": "12.25",
+        "blob": "010203",
+        "at": "09:30:00.5",
+        "wait": "90s",
+        "pair": ["x", 2],
+        "byDay": [
+          [2, "b"],
+          [10, "j"],
+          [1, "a"]
+        ],
+        "names": {
+          "b": "y",
+          "a": "x"
+        },
+        "tags": ["b", "a"]
+      }
+    },
+    {
+      "id": "request/probe-low",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "4",
+      "file": "request/probe-low.json",
+      "sha256": "22db42654019d6854478c2aa80405d760b5ea3839a964c468fc27a85e69cc8d8",
+      "description": "The lower bounds: the least int, int64 and duration, an exponent-form float, empty bytes and empty collections.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {
+        "count": -2147483648,
+        "ratio": 1E-05,
+        "flag": false,
+        "status": "Closed",
+        "big": "-9223372036854775808",
+        "amount": "-0.001",
+        "blob": "",
+        "at": "00:00:00",
+        "wait": "-922337203685.4775808s",
+        "pair": ["", -1],
+        "byDay": [],
+        "names": {},
+        "tags": []
+      }
+    },
+    {
+      "id": "request/probe-high",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "4",
+      "file": "request/probe-high.json",
+      "sha256": "889c6c7dba9e58b41ce3837edbf29058cbd436118069e7a3918ac821f8ee323c",
+      "description": "The upper bounds, a float past the fixed-notation range, a decimal wider than any binary float, one byte with padding, every string escape, and names where UTF-16 order and code-point order differ.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {
+        "count": 2147483647,
+        "ratio": 1E+17,
+        "flag": true,
+        "status": "Open",
+        "big": "9223372036854775807",
+        "amount": "79228162514264337593543950335.0000000000000000000000000001",
+        "blob": "ff",
+        "at": "23:59:59.9999999",
+        "wait": "922337203685.4775807s",
+        "pair": ["quote \" backslash \\ slash / nul \u0000 tab \t newline \n del  sep   e-acute é astral 😀", 0],
+        "byDay": [
+          [-1, "minus one"],
+          [-10, "minus ten"],
+          [100, "hundred"],
+          [0, "zero"]
+        ],
+        "names": {
+          "～": "wave dash",
+          "😀": "astral",
+          "": "empty name",
+          "A": "upper",
+          "a": "lower"
+        },
+        "tags": ["😀", "～", "z", "é", "B", "a"]
+      }
+    },
+    {
+      "id": "request/probe-float-integral",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "4.3",
+      "file": "request/probe-float-integral.json",
+      "sha256": "595e2e644e60e1aa8077a8f7ad4303520fca86857fb6073fd7f2d68600ac826d",
+      "description": "A float whose value is integral is written as an integer token.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {
+        "count": -7,
+        "ratio": 3,
+        "flag": true,
+        "status": "Open",
+        "big": "9007199254740993",
+        "amount": "12.25",
+        "blob": "010203",
+        "at": "09:30:00.5",
+        "wait": "90s",
+        "pair": ["x", 2],
+        "byDay": [
+          [2, "b"],
+          [10, "j"],
+          [1, "a"]
+        ],
+        "names": {
+          "b": "y",
+          "a": "x"
+        },
+        "tags": ["b", "a"]
+      }
+    },
+    {
+      "id": "request/probe-float-not-a-number",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "4.3",
+      "file": "request/probe-float-not-a-number.json",
+      "sha256": "db512e43a7c02c7dd3f37c978f67ccffd53b95959320a163ca955db2eb0a829c",
+      "description": "A float that is not a number is one of three strings.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {
+        "count": -7,
+        "ratio": "NaN",
+        "flag": true,
+        "status": "Open",
+        "big": "9007199254740993",
+        "amount": "12.25",
+        "blob": "010203",
+        "at": "09:30:00.5",
+        "wait": "90s",
+        "pair": ["x", 2],
+        "byDay": [
+          [2, "b"],
+          [10, "j"],
+          [1, "a"]
+        ],
+        "names": {
+          "b": "y",
+          "a": "x"
+        },
+        "tags": ["b", "a"]
+      }
+    },
+    {
+      "id": "request/probe-float-large-integral",
+      "family": "request",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "4.3",
+      "file": "request/probe-float-large-integral.json",
+      "sha256": "95556b27c6456fc2dcf5e9acabb8f23ede8f88660beff7c79d0f73bbfe032e39",
+      "description": "A float of 10^16 is an integer token past 2^53, and it is the canonical text of its double.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "value": {
+        "count": -7,
+        "ratio": 10000000000000000,
+        "flag": true,
+        "status": "Open",
+        "big": "9007199254740993",
+        "amount": "12.25",
+        "blob": "010203",
+        "at": "09:30:00.5",
+        "wait": "90s",
+        "pair": ["x", 2],
+        "byDay": [
+          [2, "b"],
+          [10, "j"],
+          [1, "a"]
+        ],
+        "names": {
+          "b": "y",
+          "a": "x"
+        },
+        "tags": ["b", "a"]
+      }
+    },
+    {
+      "id": "request/accept-put-respelled",
+      "family": "request",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/accept-put-respelled.json",
+      "sha256": "2c9a1fae8381b70ee1dc3b923b0912cf08742c93b51805c8d95367fbe7bc6331",
+      "description": "White space, members out of order, the short escape for a line feed and escapes of ordinary characters.",
+      "method": "Catalogue.put",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/put",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "canonical": "request/put",
+      "value": {
+        "item": {
+          "id": "i-1",
+          "price": "12.5",
+          "status": "Open",
+          "tags": ["sale", "new"],
+          "label": "Boots"
+        },
+        "note": "line one\nline two"
+      }
+    },
+    {
+      "id": "request/accept-find-default-written",
+      "family": "request",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.3",
+      "file": "request/accept-find-default-written.json",
+      "sha256": "e9ce4558884ed7e3d4046b3c8613708b389b05a8d02528186b806b11d45b30e3",
+      "description": "An omitDefault argument written at its default: read as the default, and not written back.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "canonical": "request/find-defaults",
+      "value": {
+        "filter": {
+          "case": "All",
+          "fields": {}
+        },
+        "limit": 20
+      }
+    },
+    {
+      "id": "request/accept-probe-float-spellings",
+      "family": "request",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.3",
+      "file": "request/accept-probe-float-spellings.json",
+      "sha256": "2ee39a03103a2118f5d00957e2c8ea9e653dae62bd4f67e8a4725a1ada73004f",
+      "description": "A float in a spelling that is not the canonical one.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "canonical": "request/probe",
+      "value": {
+        "count": -7,
+        "ratio": 0.1,
+        "flag": true,
+        "status": "Open",
+        "big": "9007199254740993",
+        "amount": "12.25",
+        "blob": "010203",
+        "at": "09:30:00.5",
+        "wait": "90s",
+        "pair": ["x", 2],
+        "byDay": [
+          [2, "b"],
+          [10, "j"],
+          [1, "a"]
+        ],
+        "names": {
+          "b": "y",
+          "a": "x"
+        },
+        "tags": ["b", "a"]
+      }
+    },
+    {
+      "id": "request/reject-truncated",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-truncated.json",
+      "sha256": "082027641f4532cec3b8585e1d86e6a9adf1dfb9cd2333de1aca7b1b35cc4ece",
+      "description": "A text that ends early.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-null",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-null.json",
+      "sha256": "185486091df0b98cd0497e39891912209209c94df89bd989a0ab397cde61f1d4",
+      "description": "null is a value of no type.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-repeated-member",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-repeated-member.json",
+      "sha256": "8bb5d4eb36fef0d8a85f4ebce33176b35231fae0b53ca368e22bc60a04b5fc33",
+      "description": "A member name written twice in one object.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-trailing-comma",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-trailing-comma.json",
+      "sha256": "ce92acf480ff4bcfeeb6f3f7773bca3f3dbe2f62b46bf7615b0df59bbd4fb1b1",
+      "description": "A comma with nothing after it.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-trailing-text",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-trailing-text.json",
+      "sha256": "e1b40c5dc455c8285f992c9294edd1dd76a15f5787b79299d309dad55110e863",
+      "description": "Characters after the value.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-byte-order-mark",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-byte-order-mark.json",
+      "sha256": "48d2c488e3c4ca744fb47b0a6992b9b721e94e72aa824d7e6f931752f3d8d23c",
+      "description": "A byte order mark before the value.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-control-character",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-control-character.json",
+      "sha256": "e71ab99d9acecdfefb0dd7f1821c9b931c5bcf8953d72b99b25b80b6e4222b51",
+      "description": "An unescaped control character inside a string.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-leading-zero",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-leading-zero.json",
+      "sha256": "7acd789b4975c3e969f87365193087c7610aa7a980b1f90d8224e519aea40a15",
+      "description": "A number with a leading zero.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-integer-past-2-53",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-integer-past-2-53.json",
+      "sha256": "0473c7836581d6160d5bf191c47e8042a34be942d5c7273e4b04cf3d39e8d413",
+      "description": "An integer token past 2^53 that is not the canonical text of a float: 10^17 is written 1E+17.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-nesting",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "2.6",
+      "file": "request/reject-nesting.json",
+      "sha256": "9e19910942987c7f44166545ac49490a096f78ee9403789ab3579ccc620221d7",
+      "description": "One level of nesting more than the bound: the refusal is at the value that exceeds it.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "LimitExceeded",
+        "path": ["id", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    },
+    {
+      "id": "request/reject-positional",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.3",
+      "file": "request/reject-positional.json",
+      "sha256": "4b0ed9d48f93b3717fc68c62cbd2928a4b5c321623e6e1219234453c7b18a2ca",
+      "description": "An array of arguments in declared order: arguments are bound by name.",
+      "method": "Catalogue.get",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": []
+      }
+    },
+    {
+      "id": "request/reject-missing-argument",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.3",
+      "file": "request/reject-missing-argument.json",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "description": "A required argument that is absent.",
+      "method": "Catalogue.get",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "MissingField",
+        "path": ["id"]
+      }
+    },
+    {
+      "id": "request/reject-undeclared-argument",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.3",
+      "file": "request/reject-undeclared-argument.json",
+      "sha256": "76df75f221264d26a83af11138e5f8ace65e0a7940f162243fb4e5184b40070f",
+      "description": "A member that names no argument.",
+      "method": "Catalogue.get",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "UndeclaredMember",
+        "path": ["colour"]
+      }
+    },
+    {
+      "id": "request/reject-argument-kind",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.3",
+      "file": "request/reject-argument-kind.json",
+      "sha256": "37a10f2666cbde932385830e2a1b2e34e65ca5c6526ae70fa5f11a5608447e4f",
+      "description": "A string where an int is declared.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["limit"]
+      }
+    },
+    {
+      "id": "request/reject-constraint-int",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.3",
+      "file": "request/reject-constraint-int.json",
+      "sha256": "d52311e87f5229ba27469981a50b5b097a6b8064028ba9be97619eb00e36eaeb",
+      "description": "An int below its declared constraint.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["limit"]
+      }
+    },
+    {
+      "id": "request/reject-constraint-length",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "5.3",
+      "file": "request/reject-constraint-length.json",
+      "sha256": "72d427b7264997760074a94dcc1c9e54ae2c33b05276bfb3cfcd0f5d2d8bba3a",
+      "description": "A string shorter than its declared constraint.",
+      "method": "Catalogue.get",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/get",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["id"]
+      }
+    },
+    {
+      "id": "request/reject-int-fraction",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.2",
+      "file": "request/reject-int-fraction.json",
+      "sha256": "e0c039b7c35626f3fd6924e4a89729f91c4ede7b7af49780065098fea461e844",
+      "description": "A number with a fraction where an int is declared, though its value is integral.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["count"]
+      }
+    },
+    {
+      "id": "request/reject-int-range",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.2",
+      "file": "request/reject-int-range.json",
+      "sha256": "a7cd841c76bdf2fac64c077785f8886017bb77fd22fd91e67b8dbd95c0e703da",
+      "description": "An integer token outside the 32-bit range is not an int.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["count"]
+      }
+    },
+    {
+      "id": "request/reject-float-string",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.3",
+      "file": "request/reject-float-string.json",
+      "sha256": "4a3a50f9c6fc6ba1fbdf8c3ead8f92802e8e5d9a76da6e03fb87dfb8b67b17f2",
+      "description": "A string that is not one of the three a float may be.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["ratio"]
+      }
+    },
+    {
+      "id": "request/reject-bool-number",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.4",
+      "file": "request/reject-bool-number.json",
+      "sha256": "4ce5085880afe5849b56dab3e850556cb6f78c432efb805bd0cc415763f451b9",
+      "description": "A number where a bool is declared.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["flag"]
+      }
+    },
+    {
+      "id": "request/reject-enum-case",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.5",
+      "file": "request/reject-enum-case.json",
+      "sha256": "81b3a62d25074a0cbc1fedf617fbda0bd56e235658d3f39262b1e567b64da073",
+      "description": "A case the enumeration does not declare: case matters.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["status"]
+      }
+    },
+    {
+      "id": "request/reject-int64-number",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-int64-number.json",
+      "sha256": "1120040e1c7bf619c0d27f4ba5a0031a5143164904b5f593bfbfea6638448814",
+      "description": "An int64 written as a number.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["big"]
+      }
+    },
+    {
+      "id": "request/reject-int64-leading-zero",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-int64-leading-zero.json",
+      "sha256": "179f8d56fe7165bddf8e027b309d850e4aec632d676c168985af3297b3fe54aa",
+      "description": "An int64 with leading zeros.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["big"]
+      }
+    },
+    {
+      "id": "request/reject-int64-range",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-int64-range.json",
+      "sha256": "4c8adc5323725d3e309c658cb51b3689872228eed29543f9d9ff9d089c33b890",
+      "description": "One more than the greatest int64.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["big"]
+      }
+    },
+    {
+      "id": "request/reject-decimal-trailing-zero",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-decimal-trailing-zero.json",
+      "sha256": "91ca18927a57ab42b2e1cf9e3b704f5e0ec669199b80b3d94ae38a172b7b268c",
+      "description": "A decimal with a trailing zero in its fraction.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["amount"]
+      }
+    },
+    {
+      "id": "request/reject-decimal-exponent",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-decimal-exponent.json",
+      "sha256": "424dcfbab2b9800a8d38873610b38141e863ade561500de61bb0101917f2c8d6",
+      "description": "A decimal in exponent form.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["amount"]
+      }
+    },
+    {
+      "id": "request/reject-decimal-negative-zero",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-decimal-negative-zero.json",
+      "sha256": "7f81c405301cbeb1a356335f6ec81ec0202ae07b2d6a0c714016776f9e94e9f6",
+      "description": "Zero has one spelling.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["amount"]
+      }
+    },
+    {
+      "id": "request/reject-bytes-no-padding",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-bytes-no-padding.json",
+      "sha256": "cd75a4387de236a12a3a82b24aa30eaadfb329302429e2eee4c0a77582b08d38",
+      "description": "Base64 without its padding.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["blob"]
+      }
+    },
+    {
+      "id": "request/reject-bytes-unused-bits",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-bytes-unused-bits.json",
+      "sha256": "af0c8d959000fc8319da9db70f377dae209c13627739ee4d6b30b0ca8ac92287",
+      "description": "Base64 whose unused bits are not zero.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["blob"]
+      }
+    },
+    {
+      "id": "request/reject-bytes-url-alphabet",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-bytes-url-alphabet.json",
+      "sha256": "b7254ac74e1bbd60e9897f8a232471e7e3b165447ed1c8eb9104877a5e8372d6",
+      "description": "The URL-safe base64 alphabet.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["blob"]
+      }
+    },
+    {
+      "id": "request/reject-time-of-day-range",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-time-of-day-range.json",
+      "sha256": "fd8fc6dd2189f78d06224fbfc84ea2dd4d772ca8d9a9bd1ca3a79fa4ebd2355c",
+      "description": "An hour past 23.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["at"]
+      }
+    },
+    {
+      "id": "request/reject-time-of-day-trailing-zero",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-time-of-day-trailing-zero.json",
+      "sha256": "ddb302dde33ceb4b3f0bb4ac5cdff176cdba8000afd658854754eb4e6b4be292",
+      "description": "A fraction that ends in zero.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["at"]
+      }
+    },
+    {
+      "id": "request/reject-duration-other-notation",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-duration-other-notation.json",
+      "sha256": "257fe35b011ef66a5f2cc3db141377ce2104a3ffc07f016d61c13fd7fc4f7083",
+      "description": "A duration in another notation.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["wait"]
+      }
+    },
+    {
+      "id": "request/reject-duration-negative-zero",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-duration-negative-zero.json",
+      "sha256": "fca58932fb09decf96fcae69b88f23a3eae523119357638af66febd9da7b3b24",
+      "description": "Zero has one spelling.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["wait"]
+      }
+    },
+    {
+      "id": "request/reject-duration-range",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.6",
+      "file": "request/reject-duration-range.json",
+      "sha256": "d1ae38c21ca5c9dc64105c6eac0ab17a463b59dc8f1630d3f7bf9c6e50eb4db6",
+      "description": "One unit more than the greatest duration.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["wait"]
+      }
+    },
+    {
+      "id": "request/reject-tuple-arity",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.9",
+      "file": "request/reject-tuple-arity.json",
+      "sha256": "fa410a24d20a713a633529d97115232959a14a4713597176ad383bb374c9186c",
+      "description": "A tuple with too few items.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["pair"]
+      }
+    },
+    {
+      "id": "request/reject-tuple-item",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.9",
+      "file": "request/reject-tuple-item.json",
+      "sha256": "5e1408d044cb1100fffad41040b477467459613dc7cd924ba6cafc96141cb11b",
+      "description": "A tuple item of the wrong type: the path ends at the item.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["pair", 1]
+      }
+    },
+    {
+      "id": "request/reject-map-value",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.9",
+      "file": "request/reject-map-value.json",
+      "sha256": "5f5a2ad5e5bb00ba1d65203e8fea25d4ff30fc2f969d19ceeb70b5f9c6ca60ef",
+      "description": "A map value of the wrong type: the path ends at the member.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["names", "a"]
+      }
+    },
+    {
+      "id": "request/reject-set-order",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.10",
+      "file": "request/reject-set-order.json",
+      "sha256": "aa52c29c4dc88f511ab328bb969bdc5835a24146dc0ce7e1d23d1eec9f2eaab4",
+      "description": "A set out of canonical order: the refusal is at the later element.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["tags", 1]
+      }
+    },
+    {
+      "id": "request/reject-set-repeat",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.10",
+      "file": "request/reject-set-repeat.json",
+      "sha256": "069b9883861fc38e2e6d35f6347f69831ba5779e722c3b71c7ec72180c4b91a0",
+      "description": "A set with an element written twice.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["tags", 1]
+      }
+    },
+    {
+      "id": "request/reject-set-utf16-order",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.10",
+      "file": "request/reject-set-utf16-order.json",
+      "sha256": "ebd7bbc836a0b61e68f564a2774ff71cc731977b3381c8eb3839a3f4717b06f8",
+      "description": "A set in UTF-16 order where code-point order differs.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["tags", 1]
+      }
+    },
+    {
+      "id": "request/reject-keyed-map-order",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.10",
+      "file": "request/reject-keyed-map-order.json",
+      "sha256": "db0b53a2d35a02606dc35ff5f308413ef610399ddcdc8f0e39914d58958b33e5",
+      "description": "Keys in numeric order: the order is that of the keys' canonical texts.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["byDay", 2, 0]
+      }
+    },
+    {
+      "id": "request/reject-keyed-map-repeat",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.10",
+      "file": "request/reject-keyed-map-repeat.json",
+      "sha256": "0d8c69cf433920b9550da6666b7eeb2cf572a24bb317aee1a9ae713da37bd3d7",
+      "description": "A key written twice.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["byDay", 1, 0]
+      }
+    },
+    {
+      "id": "request/reject-keyed-map-entry",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.10",
+      "file": "request/reject-keyed-map-entry.json",
+      "sha256": "b9d2e4683213de566af0fbd629893abf6027a12c0378294e9fe06d795811be2b",
+      "description": "An entry that is not a pair.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["byDay", 0]
+      }
+    },
+    {
+      "id": "request/reject-keyed-map-object",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.10",
+      "file": "request/reject-keyed-map-object.json",
+      "sha256": "c00473dc6858a480f308f7035c56788595bd1422cd386e7b934d04fad8518dd3",
+      "description": "A keyed map written as an object.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/probe",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["byDay"]
+      }
+    },
+    {
+      "id": "request/reject-record-missing-field",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.7",
+      "file": "request/reject-record-missing-field.json",
+      "sha256": "5f4d37a4ff79b6b777f64ee64ae44a745972c0e01d400e0a9834cf4922067609",
+      "description": "A record without a required field.",
+      "method": "Catalogue.put",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/put",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "MissingField",
+        "path": ["item", "tags"]
+      }
+    },
+    {
+      "id": "request/reject-record-undeclared-member",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.7",
+      "file": "request/reject-record-undeclared-member.json",
+      "sha256": "5aa4b652eb18aa7acd37246463c21f3370a2c92f0ea85bfbe7e12427c52ee87b",
+      "description": "A record with a member it does not declare.",
+      "method": "Catalogue.put",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/put",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "UndeclaredMember",
+        "path": ["item", "colour"]
+      }
+    },
+    {
+      "id": "request/reject-record-array",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.7",
+      "file": "request/reject-record-array.json",
+      "sha256": "bf8cf2d81ea6f678d398eb77670f74789edfd809da27e6322fb3da0c9a30a12c",
+      "description": "An array where a record is declared.",
+      "method": "Catalogue.put",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/put",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["item"]
+      }
+    },
+    {
+      "id": "request/reject-record-nested",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.7",
+      "file": "request/reject-record-nested.json",
+      "sha256": "e5c5af756eecad4b8132a68a4c220587a41018d1367683b426d7cbde4fd42d26",
+      "description": "A fault two levels down: the path names each step.",
+      "method": "Catalogue.put",
+      "schema": 2,
+      "http": {
+        "route": "Catalogue/put",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "2"
+        }
+      },
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["item", "tags", 1]
+      }
+    },
+    {
+      "id": "request/reject-union-unknown-case",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.8",
+      "file": "request/reject-union-unknown-case.json",
+      "sha256": "644f4dc55f6edd8b10b8ff560e455bb16f477b4ddda270d11302dadf85a0183d",
+      "description": "A case the union does not declare.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["filter", "$type"]
+      }
+    },
+    {
+      "id": "request/reject-union-missing-tag",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.8",
+      "file": "request/reject-union-missing-tag.json",
+      "sha256": "65aa55420a17bb634d8b522422364dc0e4448d81363982baf13189237efa3cb9",
+      "description": "A union value without its discriminator.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "MissingField",
+        "path": ["filter", "$type"]
+      }
+    },
+    {
+      "id": "request/reject-union-tag-kind",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.8",
+      "file": "request/reject-union-tag-kind.json",
+      "sha256": "3673ba9923f9227d709dc31129f126b87cd343ee23ef8ab0127dd6d99c91808a",
+      "description": "A discriminator that is not a string.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["filter", "$type"]
+      }
+    },
+    {
+      "id": "request/reject-union-undeclared-member",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.8",
+      "file": "request/reject-union-undeclared-member.json",
+      "sha256": "40a1327991c6cf475c6761043a2b4c3022b0f1eecd9194f4052b95cfed71c8a4",
+      "description": "A member the case does not declare, though another case does.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "UndeclaredMember",
+        "path": ["filter", "status"]
+      }
+    },
+    {
+      "id": "request/reject-union-string",
+      "family": "request",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "4.8",
+      "file": "request/reject-union-string.json",
+      "sha256": "da29c4d1db73afccb5f003643c0312d85e9d4dd3496ff6f65dd3850f7a694053",
+      "description": "A bare case name where a union value is declared.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "http": {
+        "route": "Catalogue/find",
+        "headers": {
+          "Content-Type": "application/json",
+          "Fuaran-Rpc-Schema": "1"
+        }
+      },
+      "expected": {
+        "code": "WrongKind",
+        "path": ["filter"]
+      }
+    },
+    {
+      "id": "reply/get",
+      "family": "reply",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.4",
+      "file": "reply/get.json",
+      "sha256": "a8d5cd05bf4f2c94fc87852ac4e2c1e769b0a66888666137e38115dd6241edfe",
+      "description": "A record result: the body is the value itself, with no wrapper.",
+      "method": "Catalogue.get",
+      "schema": 2,
+      "value": {
+        "id": "i-1",
+        "price": "12.5",
+        "status": "Open",
+        "tags": ["sale", "new"],
+        "label": "Boots"
+      }
+    },
+    {
+      "id": "reply/find",
+      "family": "reply",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.4",
+      "file": "reply/find.json",
+      "sha256": "d6dc4c43d34749e9741c3c275289833945a70ed3bd26bf515bde88238daa6867",
+      "description": "A list result.",
+      "method": "Catalogue.find",
+      "schema": 2,
+      "value": [
+        {
+          "id": "i-1",
+          "price": "12.5",
+          "status": "Open",
+          "tags": ["sale", "new"],
+          "label": "Boots"
+        },
+        {
+          "id": "i-2",
+          "price": "0",
+          "status": "Closed",
+          "tags": []
+        }
+      ]
+    },
+    {
+      "id": "reply/find-empty",
+      "family": "reply",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.4",
+      "file": "reply/find-empty.json",
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "description": "An empty list result.",
+      "method": "Catalogue.find",
+      "schema": 1,
+      "value": []
+    },
+    {
+      "id": "reply/count",
+      "family": "reply",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.4",
+      "file": "reply/count.json",
+      "sha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+      "description": "A scalar result: the body is a bare number.",
+      "method": "Catalogue.count",
+      "schema": 1,
+      "value": 3
+    },
+    {
+      "id": "reply/probe",
+      "family": "reply",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "5.4",
+      "file": "reply/probe.json",
+      "sha256": "bf4682fe3a0890c7fff4e59173af65ca917ca48e781d4bb5e03616dab7f1e568",
+      "description": "A string result: the body is a bare string, escaped as section 2.4 says.",
+      "method": "Catalogue.probe",
+      "schema": 1,
+      "value": "quote \" backslash \\ slash / nul \u0000 tab \t newline \n del  sep   e-acute é astral 😀"
+    },
+    {
+      "id": "error/refused-unknown-method",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.2",
+      "file": "error/refused-unknown-method.json",
+      "sha256": "f00ab31240f377c47cce17b7ecb51271cf1832df29d04bd62cdc890a5f675105",
+      "description": "No such method is registered.",
+      "status": 404,
+      "value": {
+        "case": "refused",
+        "fields": {
+          "reason": "unknownMethod",
+          "message": "no method Catalogue.remove"
+        }
+      }
+    },
+    {
+      "id": "error/refused-policy",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.2",
+      "file": "error/refused-policy.json",
+      "sha256": "fb98db57ebfb642d1b56151a9a134a5a69b921b82a0f8f9960968cc813fcb516",
+      "description": "The host's policy refuses the call.",
+      "status": 403,
+      "value": {
+        "case": "refused",
+        "fields": {
+          "reason": "policy",
+          "message": "writes are closed while the catalogue is audited"
+        }
+      }
+    },
+    {
+      "id": "error/refused-approval",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.2",
+      "file": "error/refused-approval.json",
+      "sha256": "2ee090c5a3e0433377e871c34473bb0a16ba48dbbf08e3fa5d119fc6f7c9455d",
+      "description": "A person or a rule that had to approve the call did not. The message may be empty.",
+      "status": 403,
+      "value": {
+        "case": "refused",
+        "fields": {
+          "reason": "approval",
+          "message": ""
+        }
+      }
+    },
+    {
+      "id": "error/decode-arguments",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.3",
+      "file": "error/decode-arguments.json",
+      "sha256": "e83948b2f9719aafe30948d1fea3bd0b6bdc2cdbdadadd0a19ab2243b6d0cf57",
+      "description": "The server could not read the arguments: one error.",
+      "status": 400,
+      "value": {
+        "case": "decode",
+        "fields": {
+          "subject": "arguments",
+          "errors": [
+            {
+              "code": "MissingField",
+              "expected": "a member 'id'",
+              "message": "missing member: id",
+              "path": ["id"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error/decode-arguments-path",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.3",
+      "file": "error/decode-arguments-path.json",
+      "sha256": "82812f51b2dc6c3e554d75fa9e7fd33088134caa8e14cc4f8acf01f512bba140",
+      "description": "A path of member names and an index.",
+      "status": 400,
+      "value": {
+        "case": "decode",
+        "fields": {
+          "subject": "arguments",
+          "errors": [
+            {
+              "code": "OutOfRange",
+              "expected": "an element ordered after \"sale\"",
+              "message": "\"new\"",
+              "path": ["item", "tags", 1]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error/decode-arguments-several",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.3",
+      "file": "error/decode-arguments-several.json",
+      "sha256": "45a0e9c74bf29fcc74fb7e83bc8b8b20c788428a6445bdbe146532d575ab0347",
+      "description": "A reader that does not stop at its first fault reports each, in the order it met them.",
+      "status": 400,
+      "value": {
+        "case": "decode",
+        "fields": {
+          "subject": "arguments",
+          "errors": [
+            {
+              "code": "MissingField",
+              "expected": "a member 'id'",
+              "message": "missing member: id",
+              "path": ["id"]
+            },
+            {
+              "code": "UndeclaredMember",
+              "expected": "a declared member",
+              "message": "undeclared member: 'colour'",
+              "path": ["colour"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error/decode-too-large",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.3",
+      "file": "error/decode-too-large.json",
+      "sha256": "d3027a105209fd050bb4741677671edb05c2b7423a8ad2178234823ecd0b1cc1",
+      "description": "A body past the host's size limit: LimitExceeded at the root.",
+      "status": 413,
+      "value": {
+        "case": "decode",
+        "fields": {
+          "subject": "arguments",
+          "errors": [
+            {
+              "code": "LimitExceeded",
+              "expected": "a body within the host's limit",
+              "message": "the body is larger than this host reads",
+              "path": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error/decode-every-code",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.3",
+      "file": "error/decode-every-code.json",
+      "sha256": "5ff9d5e98933f1a89268f330ce9b6082f0370f7567f4c3f648af5e6d18629e9e",
+      "description": "Every code of Appendix A, once each, in its order there. The sentences may be empty.",
+      "status": 400,
+      "value": {
+        "case": "decode",
+        "fields": {
+          "subject": "arguments",
+          "errors": [
+            {
+              "code": "InvalidJson",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 0]
+            },
+            {
+              "code": "MissingField",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 1]
+            },
+            {
+              "code": "WrongKind",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 2]
+            },
+            {
+              "code": "UnknownTag",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 3]
+            },
+            {
+              "code": "OutOfRange",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 4]
+            },
+            {
+              "code": "UndeclaredMember",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 5]
+            },
+            {
+              "code": "LimitExceeded",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 6]
+            },
+            {
+              "code": "NotAdmitted",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 7]
+            },
+            {
+              "code": "SchemaFault",
+              "expected": "",
+              "message": "",
+              "path": ["probe", 8]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error/rejected-user",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.4",
+      "file": "error/rejected-user.json",
+      "sha256": "0e1126971913dd3be1f692bf100a73dff6543fbff3bf57bb86101dcc6a9fa68b",
+      "description": "The method ran and refused what the caller asked.",
+      "status": 400,
+      "value": {
+        "case": "rejected",
+        "fields": {
+          "category": "user",
+          "message": "the item is already closed"
+        }
+      }
+    },
+    {
+      "id": "error/rejected-validation",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.4",
+      "file": "error/rejected-validation.json",
+      "sha256": "3edcef0c68922b3473fcd1206f593e7042f465d75eba751c89fd0a3156b3418a",
+      "description": "The arguments were read and the method found them invalid.",
+      "status": 422,
+      "value": {
+        "case": "rejected",
+        "fields": {
+          "category": "validation",
+          "message": "price must not be negative"
+        }
+      }
+    },
+    {
+      "id": "error/rejected-auth",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.4",
+      "file": "error/rejected-auth.json",
+      "sha256": "3b8c0f457e4eee9d716c2fd303a006e009378925699bd191f8c567901d25bb84",
+      "description": "The caller is not who the method needs.",
+      "status": 403,
+      "value": {
+        "case": "rejected",
+        "fields": {
+          "category": "auth",
+          "message": "the caller lacks authority 'writer'"
+        }
+      }
+    },
+    {
+      "id": "error/rejected-not-found",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.4",
+      "file": "error/rejected-not-found.json",
+      "sha256": "610f70e195837f11b5759ee45e9a4b744d6424b2227affce875c6b7f2d08c24f",
+      "description": "The method ran and what it was asked for does not exist.",
+      "status": 404,
+      "value": {
+        "case": "rejected",
+        "fields": {
+          "category": "notFound",
+          "message": "no item i-404"
+        }
+      }
+    },
+    {
+      "id": "error/rejected-rate-limit",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.4",
+      "file": "error/rejected-rate-limit.json",
+      "sha256": "7297a19365323eb1a1fce20e77bd390b42786618cee2466a6a910beb8dac8817",
+      "description": "The caller is over the method's rate limit, and may call again after the stated seconds.",
+      "status": 429,
+      "value": {
+        "case": "rejected",
+        "fields": {
+          "category": "rateLimit",
+          "message": "ten calls a minute",
+          "retryAfterSeconds": 30
+        }
+      }
+    },
+    {
+      "id": "error/rejected-system",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.4",
+      "file": "error/rejected-system.json",
+      "sha256": "1a40a50b20781f4cf21fefca3b70af488530f535966d8d3f24f07146632aa6b4",
+      "description": "The host failed. The message may be empty: a host need not say why.",
+      "status": 500,
+      "value": {
+        "case": "rejected",
+        "fields": {
+          "category": "system",
+          "message": ""
+        }
+      }
+    },
+    {
+      "id": "error/transport",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.5",
+      "file": "error/transport.json",
+      "sha256": "c4bad8a2ddbf96d8c418573ab4675378bf438d2c1af1f6a399db93ec5e031590",
+      "description": "A server that could not reach a party beyond it, with the status that party's side gave.",
+      "status": 502,
+      "value": {
+        "case": "transport",
+        "fields": {
+          "message": "the catalogue store did not answer",
+          "status": 504
+        }
+      }
+    },
+    {
+      "id": "error/version-unsupported",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.6",
+      "file": "error/version-unsupported.json",
+      "sha256": "47f21c5ac4d89d7cee5324d410088f2214cbd4d4a566d227a14865412c8bf40c",
+      "description": "The request stated a version the method does not serve.",
+      "status": 400,
+      "value": {
+        "case": "versionUnsupported",
+        "fields": {
+          "requested": 3,
+          "served": [1, 2]
+        }
+      }
+    },
+    {
+      "id": "error/version-unsupported-unstated",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.6",
+      "file": "error/version-unsupported-unstated.json",
+      "sha256": "019ffb41f88b383b6e9d085a16f5fca624036c6e39fe5104b1965a0207e87f1b",
+      "description": "The request stated no version the server could read.",
+      "status": 400,
+      "value": {
+        "case": "versionUnsupported",
+        "fields": {
+          "served": [2]
+        }
+      }
+    },
+    {
+      "id": "error/cancelled",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.7",
+      "file": "error/cancelled.json",
+      "sha256": "b27b03f2423a8796a9414fa6c700a98f07fe23d0b105e96130856019ed3fc645",
+      "description": "The server abandoned the call.",
+      "status": 503,
+      "value": {
+        "case": "cancelled",
+        "fields": {}
+      }
+    },
+    {
+      "id": "error/declined",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.7",
+      "file": "error/declined.json",
+      "sha256": "7a9aaebf669b53516dff0bde7f4c51a9f40e45cfb1f0120d21e0596b70059652",
+      "description": "A party asked to consent to the call said no.",
+      "status": 422,
+      "value": {
+        "case": "declined",
+        "fields": {
+          "message": "the caller chose not to send the item's price to the store"
+        }
+      }
+    },
+    {
+      "id": "error/decode-reply",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.3",
+      "file": "error/decode-reply.json",
+      "sha256": "eed607e19ff4a1ab405522c2d8023de0fdbda238b24030a325d427c97eb4d522",
+      "description": "The caller could not read a reply.",
+      "value": {
+        "case": "decode",
+        "fields": {
+          "subject": "reply",
+          "errors": [
+            {
+              "code": "MissingField",
+              "expected": "a member 'price'",
+              "message": "missing member: price",
+              "path": ["price"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error/transport-no-status",
+      "family": "error",
+      "kind": "round-trip",
+      "profile": "core",
+      "roles": ["caller", "server"],
+      "clause": "6.5",
+      "file": "error/transport-no-status.json",
+      "sha256": "e79ab0afd529d27ab19121144b67a02c7af589624f326bbf1161865cfaf82032",
+      "description": "The caller never received a reply.",
+      "value": {
+        "case": "transport",
+        "fields": {
+          "message": "connection reset"
+        }
+      }
+    },
+    {
+      "id": "error/accept-unknown-member",
+      "family": "error",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/accept-unknown-member.json",
+      "sha256": "87cbeb3be52838ab9fe9d5d949e4d12733edebc7448c155b7d742999639108bf",
+      "description": "Members this version does not define are ignored, whatever they hold.",
+      "canonical": "error/declined",
+      "value": {
+        "case": "declined",
+        "fields": {
+          "message": "the caller chose not to send the item's price to the store"
+        }
+      }
+    },
+    {
+      "id": "error/accept-respelled",
+      "family": "error",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/accept-respelled.json",
+      "sha256": "c4b64343c6dd4cb2802a3d22fd90217c71ace53db3061d6ff5924c032c0236c4",
+      "description": "White space and members out of canonical order.",
+      "canonical": "error/version-unsupported",
+      "value": {
+        "case": "versionUnsupported",
+        "fields": {
+          "requested": 3,
+          "served": [1, 2]
+        }
+      }
+    },
+    {
+      "id": "error/accept-retry-on-other-category",
+      "family": "error",
+      "kind": "accept",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/accept-retry-on-other-category.json",
+      "sha256": "938a2621c0213e5e9431d21422379df61e3e5e7ebb226e65e2ef1ade7725c140",
+      "description": "retryAfterSeconds is a member of the rateLimit category alone: on another it is ignored, whatever it holds.",
+      "canonical": "error/rejected-user",
+      "value": {
+        "case": "rejected",
+        "fields": {
+          "category": "user",
+          "message": "the item is already closed"
+        }
+      }
+    },
+    {
+      "id": "error/reject-not-json",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-not-json.json",
+      "sha256": "87ced1b3f5ed10c11d31f4416cabb4c202a3f5ac45ddfe2f066f98a8df776d44",
+      "description": "A body that is not JSON.",
+      "expected": {
+        "code": "InvalidJson",
+        "path": []
+      }
+    },
+    {
+      "id": "error/reject-not-an-object",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-not-an-object.json",
+      "sha256": "e953ee97626b8f0f05a302111063be70f3acc4f724012ed5173351d333928f45",
+      "description": "A JSON value that is not an object.",
+      "expected": {
+        "code": "WrongKind",
+        "path": []
+      }
+    },
+    {
+      "id": "error/reject-missing-case",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-missing-case.json",
+      "sha256": "01a328e077bca1087ebecdb135061c73bac93aaadf9497db7c2f81222f2548ba",
+      "description": "An object without the discriminator.",
+      "expected": {
+        "code": "MissingField",
+        "path": ["$type"]
+      }
+    },
+    {
+      "id": "error/reject-unknown-case",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-unknown-case.json",
+      "sha256": "4c3ec9268f25aaf2dfae046d52bbdf06aaf7f478a2d9d68acdde31a469e8bbde",
+      "description": "A case this version does not define.",
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["$type"]
+      }
+    },
+    {
+      "id": "error/reject-missing-member",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-missing-member.json",
+      "sha256": "789f3cb83ceaa8b1aa9eeecaaa9753f23c75866a346879d68976df3e5322b8a2",
+      "description": "A required member that is absent.",
+      "expected": {
+        "code": "MissingField",
+        "path": ["reason"]
+      }
+    },
+    {
+      "id": "error/reject-unknown-reason",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-unknown-reason.json",
+      "sha256": "f58ae41438f9c9b1af1a4589a3e60b2032d469869234040ab9474dbdc99bfb27",
+      "description": "A reason outside the closed set.",
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["reason"]
+      }
+    },
+    {
+      "id": "error/reject-unknown-category",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-unknown-category.json",
+      "sha256": "ff8dc896237c70b2c06be5a40733db7870996cf784b1fa9a0cc56651b5abba2c",
+      "description": "A category outside the closed set.",
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["category"]
+      }
+    },
+    {
+      "id": "error/reject-unknown-code",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-unknown-code.json",
+      "sha256": "0b59463b26d51a4c4f9e922d8b84948e09f4861964f444cf2b68383291dba342",
+      "description": "A code outside Appendix A.",
+      "expected": {
+        "code": "UnknownTag",
+        "path": ["errors", 0, "code"]
+      }
+    },
+    {
+      "id": "error/reject-no-errors",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-no-errors.json",
+      "sha256": "0fcdc693ba6966342397e0f67524bf17fb17f9ea2cffba619503ce9e1b643733",
+      "description": "A decode case that reports no error.",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["errors"]
+      }
+    },
+    {
+      "id": "error/reject-path-item",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-path-item.json",
+      "sha256": "f35c3a4764584faf7e4c67dd020c5ace893db86584ffc3304dc3bfc506dff042",
+      "description": "A path item that is neither a member name nor an index.",
+      "expected": {
+        "code": "WrongKind",
+        "path": ["errors", 0, "path", 1]
+      }
+    },
+    {
+      "id": "error/reject-rate-limit-without-retry",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-rate-limit-without-retry.json",
+      "sha256": "d9d8ab426f9419909cbbb7b1a33095585d1609dbf250710b2c9637ba02521f55",
+      "description": "A rate-limit rejection that does not say when to retry.",
+      "expected": {
+        "code": "MissingField",
+        "path": ["retryAfterSeconds"]
+      }
+    },
+    {
+      "id": "error/reject-retry-not-positive",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-retry-not-positive.json",
+      "sha256": "6463fa283b1075201341b04adceb60ee51fc1078ca7a257eeba84f3fee0f15f0",
+      "description": "A retry delay that is not positive.",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["retryAfterSeconds"]
+      }
+    },
+    {
+      "id": "error/reject-status-kind",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-status-kind.json",
+      "sha256": "a7e65147fa381ae70b65f10ff0186f1ca39ecd21d95593443f9138aa149486b7",
+      "description": "A status written as a string.",
+      "expected": {
+        "code": "WrongKind",
+        "path": ["status"]
+      }
+    },
+    {
+      "id": "error/reject-status-range",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-status-range.json",
+      "sha256": "3048dbc96768babd24acac75b10a2da0c8a293eecafeda6d5c6d9ef248cfebf8",
+      "description": "A status that is no HTTP status.",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["status"]
+      }
+    },
+    {
+      "id": "error/reject-served-empty",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-served-empty.json",
+      "sha256": "f37db0ee5d9d70c5897d0d13e3cb4396698da912dbc87a7f7f874ef544a9b552",
+      "description": "A server that serves no version.",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["served"]
+      }
+    },
+    {
+      "id": "error/reject-served-order",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-served-order.json",
+      "sha256": "9cdfa160eac211a48e16e1be207278606706fecb8a2c59f533bf0500a3b1de18",
+      "description": "Served versions out of ascending order.",
+      "expected": {
+        "code": "OutOfRange",
+        "path": ["served"]
+      }
+    },
+    {
+      "id": "negotiation/header",
+      "family": "negotiation",
+      "kind": "table",
+      "profile": "core",
+      "roles": ["server"],
+      "clause": "7.2",
+      "file": "negotiation/header.json",
+      "sha256": "ce656b184f1af6cda7a83783a806352888eb01b2605454aabee708e7ccac254a",
+      "description": "Each case is a field value of the schema header, after HTTP has removed the white space around it, and the version it states. A case without a version states none."
+    },
+    {
+      "id": "negotiation/choose",
+      "family": "negotiation",
+      "kind": "table",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "7.4",
+      "file": "negotiation/choose.json",
+      "sha256": "c1e07aeccf192121b0c35450f11a49528f640dd23afa43dfa2dfc9fb56710c32",
+      "description": "Each case is the versions a caller speaks, the versions a method serves, and the version the caller sends. A case without a chosen version has none in common."
+    }
+  ]
+}

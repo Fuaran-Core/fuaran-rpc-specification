@@ -1,0 +1,1 @@
+{"$type":"rejected","category":"auth","message":"the caller lacks authority 'writer'"}

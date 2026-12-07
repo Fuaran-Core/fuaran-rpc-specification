@@ -1,0 +1,1 @@
+{"after":"i-9","filter":{"$type":"ByStatus","status":"Closed"},"limit":50}
