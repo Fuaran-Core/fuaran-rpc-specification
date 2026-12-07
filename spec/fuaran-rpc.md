@@ -732,7 +732,8 @@ Everything else is strict, with the codes of section 4:
 - `errors` with no item, `retryAfterSeconds` or `requested` that is not positive, a `status` outside 100 to
   599, `served` that is empty, not ascending or not positive, a path index below zero: `OutOfRange` at that
   member.
-- A path item that is neither a string nor an integer: `WrongKind` at the item.
+- An item of `errors` that is not an object, an item of `served` that is not an integer, and a path item
+  that is neither a string nor an integer: `WrongKind` at the item.
 
 A caller that cannot read an error reply as an envelope does not report that refusal as the outcome: the
 outcome is `transport` (section 5.7).
@@ -742,8 +743,8 @@ are read; `error/reject-not-json`, `error/reject-not-an-object`, `error/reject-m
 `error/reject-unknown-case`, `error/reject-missing-member`, `error/reject-unknown-reason`,
 `error/reject-unknown-category`, `error/reject-unknown-code`, `error/reject-no-errors`,
 `error/reject-path-item`, `error/reject-rate-limit-without-retry`, `error/reject-retry-not-positive`,
-`error/reject-status-kind`, `error/reject-status-range`, `error/reject-served-empty` and
-`error/reject-served-order` are refused.
+`error/reject-status-kind`, `error/reject-status-range`, `error/reject-served-empty`,
+`error/reject-served-item`, `error/reject-errors-item` and `error/reject-served-order` are refused.
 
 ## 7 Version negotiation
 

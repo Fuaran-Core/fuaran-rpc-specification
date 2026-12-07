@@ -21,8 +21,8 @@ const rootAt = args.indexOf("--root");
 const root = rootAt >= 0 ? resolve(args[rootAt + 1]) : resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const corpus = join(root, "corpus");
 
-export const SPECIFICATION_VERSION = "0.1.0";
-export const MANIFEST_FORMAT = 1;
+const SPECIFICATION_VERSION = "0.1.0";
+const MANIFEST_FORMAT = 1;
 
 const doc = wire.canonicalDocument(document);
 const utf8 = (s) => Buffer.from(s, "utf8");

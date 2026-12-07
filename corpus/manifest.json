@@ -2705,6 +2705,36 @@
       }
     },
     {
+      "id": "error/reject-served-item",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-served-item.json",
+      "sha256": "e246a05c84bed7809861a2437370ce9a30996207b7d79564c9fb08b09f85c653",
+      "description": "A served version that is not an integer: the refusal is at the item.",
+      "expected": {
+        "code": "WrongKind",
+        "path": ["served", 1]
+      }
+    },
+    {
+      "id": "error/reject-errors-item",
+      "family": "error",
+      "kind": "reject",
+      "profile": "core",
+      "roles": ["caller"],
+      "clause": "6.9",
+      "file": "error/reject-errors-item.json",
+      "sha256": "a252e459756be15b4af4933f8bc51041e80b5cb598f9c087eabb29bacecf0935",
+      "description": "An error that is not an object: the refusal is at the item.",
+      "expected": {
+        "code": "WrongKind",
+        "path": ["errors", 0]
+      }
+    },
+    {
       "id": "error/reject-served-order",
       "family": "error",
       "kind": "reject",

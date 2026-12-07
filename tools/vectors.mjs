@@ -21,7 +21,7 @@ const respelled = structuredClone(document);
   count.record = { arguments: false, result: false };
 }
 
-export const contract = [
+const contract = [
   {
     id: "contract/catalogue",
     kind: "hash",
@@ -497,6 +497,8 @@ const error = [
     ["status-kind", '{"$type":"transport","message":"no","status":"502"}', "WrongKind", ["status"], "A status written as a string."],
     ["status-range", '{"$type":"transport","message":"no","status":99}', "OutOfRange", ["status"], "A status that is no HTTP status."],
     ["served-empty", '{"$type":"versionUnsupported","served":[]}', "OutOfRange", ["served"], "A server that serves no version."],
+    ["served-item", '{"$type":"versionUnsupported","served":[1,"2"]}', "WrongKind", ["served", 1], "A served version that is not an integer: the refusal is at the item."],
+    ["errors-item", '{"$type":"decode","errors":["MissingField"],"subject":"arguments"}', "WrongKind", ["errors", 0], "An error that is not an object: the refusal is at the item."],
     ["served-order", '{"$type":"versionUnsupported","served":[2,1]}', "OutOfRange", ["served"], "Served versions out of ascending order."],
   ].map(([name, text, code, path, description]) => ({
     id: `error/reject-${name}`,
