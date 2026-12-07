@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { Float, canonical, digest, floatText, sha256Hex } from "./canonical.mjs";
 import { document } from "./contract.mjs";
 import { families } from "./vectors.mjs";
+import * as cbor from "./cbor.mjs";
 import * as wire from "./wire.mjs";
 
 const args = process.argv.slice(2);
@@ -21,7 +22,7 @@ const rootAt = args.indexOf("--root");
 const root = rootAt >= 0 ? resolve(args[rootAt + 1]) : resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const corpus = join(root, "corpus");
 
-const SPECIFICATION_VERSION = "0.1.0";
+const SPECIFICATION_VERSION = "0.2.0";
 const MANIFEST_FORMAT = 1;
 
 const doc = wire.canonicalDocument(document);
@@ -140,7 +141,10 @@ const builders = {
     for (const c of v.cases)
       if ("field" in c)
         check(v.id, wire.schemaOf(c.field) === c.version, `'${c.field}' does not state ${c.version ?? "no version"}`);
-      else
+      else if ("serves" in c) {
+        const { encoding, status } = wire.encodingOf(c);
+        check(v.id, encoding === c.encoding && status === c.status, `${JSON.stringify(c)} is answered ${encoding ?? status}`);
+      } else
         check(
           v.id,
           wire.negotiate(c.spoken, c.served) === c.chosen,
@@ -148,7 +152,64 @@ const builders = {
         );
     return { bytes: utf8(canonical(v.cases)), extra: {} };
   },
+
+  binary(v) {
+    const method = wire.methodOf(doc, v.method);
+    check(v.id, method?.serves.includes(v.schema), `${v.method} does not serve version ${v.schema}`);
+    const ofArguments = v.document === "arguments";
+    check(v.id, ofArguments || v.document === "result", "a binary vector is of the arguments or of the result");
+    const type = ofArguments ? argumentsType(method) : method.result;
+    const [contract, id] = v.method.split(".");
+    const http = {
+      route: `${contract}/${id}`,
+      headers: { "Content-Type": "application/cbor", "Fuaran-Rpc-Schema": String(v.schema) },
+    };
+    const extra = { document: v.document, method: v.method, schema: v.schema, ...(ofArguments ? { http } : {}) };
+    const textOf = (value) =>
+      ofArguments ? wire.encodeArguments(doc, method, value) : utf8(canonical(wire.encode(doc, method.result, value)));
+    const valueOf = (node) => (ofArguments ? wire.argumentsOf(doc, method, node) : wire.decode(doc, method.result, node));
+    // The two directions of section 10.4: the text of a binary document, and the binary document of a text.
+    const toText = (bytes) => textOf(valueOf(cbor.lower(doc, type, cbor.readItem(bytes))));
+    const toBinary = (text) => cbor.writeItem(cbor.raise(doc, type, wire.read(text)));
+    if (v.kind === "round-trip") {
+      const json = textOf(v.value);
+      const bytes = toBinary(json);
+      // A reference that refuses its own writing is a reference failure, said as one.
+      const back = refusalOf(() => toText(bytes));
+      check(v.id, !back, `the reference reader refuses what the reference writer wrote (${back?.message})`);
+      if (back) return { bytes, json, extra: { ...extra, value: v.value } };
+      check(v.id, same(toText(bytes), json), "the binary document does not read as its paired text");
+      check(v.id, same(toBinary(toText(bytes)), bytes), "does not decode and re-encode to itself");
+      const hex = bytes.toString("hex");
+      check(v.id, v.pin === undefined || v.pin === hex, `is ${hex}, and the vector pins ${v.pin}`);
+      return { bytes, json, extra: { ...extra, value: v.value } };
+    }
+    const bytes =
+      v.hex !== undefined
+        ? Buffer.from(v.hex, "hex")
+        : v.raw
+          ? Buffer.concat(v.raw.map(part))
+          : v.probe
+            ? probeBinary(v.probe)
+            : cbor.writeItem(v.item);
+    refusedAs(v.id, () => toText(bytes), v.expected);
+    return { bytes, extra: { ...extra, expected: v.expected } };
+  },
 };
+
+const argumentsType = (method) => ({ $type: "arguments", fields: method.arguments });
+
+/** A part of a document that exists to be refused: `{ hex }` is bytes as they are, anything else an item. */
+const part = (p) => (p?.hex !== undefined ? Buffer.from(p.hex, "hex") : cbor.writeItem(p));
+
+/** The canonical probe document in the binary encoding with some members replaced: one fault, nothing else. */
+function probeBinary(change) {
+  const type = argumentsType(wire.methodOf(doc, "Catalogue.probe"));
+  const whole = cbor.raise(doc, type, wire.read(bytesOf("request/probe")));
+  const entries = [...whole].map(([k, item]) => [cbor.writeItem(k), part(k in change ? change[k] : item)]);
+  entries.sort((a, b) => Buffer.compare(a[0], b[0]));
+  return Buffer.concat([Buffer.from([0xa0 | entries.length]), ...entries.flat()]);
+}
 
 /** Which role runs a vector: the side that writes it, the side that reads it, or both. */
 function rolesOf(family, v) {
@@ -158,24 +219,51 @@ function rolesOf(family, v) {
   return ["caller", "server"];
 }
 
+// Section 10.2 against the examples of RFC 8949, Appendix A: bytes this repository did not compute.
+const published = [
+  [0n, "00"], [23n, "17"], [24n, "1818"], [100n, "1864"], [1000n, "1903e8"], [1000000n, "1a000f4240"],
+  [1000000000000n, "1b000000e8d4a51000"], [18446744073709551615n, "1bffffffffffffffff"], [-1n, "20"],
+  [-100n, "3863"], [-1000n, "3903e7"], [-18446744073709551616n, "3bffffffffffffffff"],
+  [new cbor.Flt(0), "f90000"], [new cbor.Flt(1), "f93c00"], [new cbor.Flt(1.1), "fb3ff199999999999a"],
+  [new cbor.Flt(1.5), "f93e00"], [new cbor.Flt(65504), "f97bff"], [new cbor.Flt(100000), "fa47c35000"],
+  [new cbor.Flt(3.4028234663852886e38), "fa7f7fffff"], [new cbor.Flt(1e300), "fb7e37e43c8800759c"],
+  [new cbor.Flt(5.960464477539063e-8), "f90001"], [new cbor.Flt(0.00006103515625), "f90400"],
+  [new cbor.Flt(-4), "f9c400"], [new cbor.Flt(-4.1), "fbc010666666666666"], [new cbor.Flt(Infinity), "f97c00"],
+  [new cbor.Flt(NaN), "f97e00"], [new cbor.Flt(-Infinity), "f9fc00"], [false, "f4"], [true, "f5"],
+  ["", "60"], ["IETF", "6449455446"], ["ü", "62c3bc"], ["\u{10151}", "64f0908591"],
+  [Buffer.from("01020304", "hex"), "4401020304"], [[1n, [2n, 3n], [4n, 5n]], "8301820203820405"],
+  [new Map([["a", 1n], ["b", [2n, 3n]]]), "a26161016162820203"],
+];
+for (const [item, hex] of published) {
+  const id = `RFC 8949 example ${hex}`;
+  const written = cbor.writeItem(item);
+  check(id, written.toString("hex") === hex, `is written ${written.toString("hex")}`);
+  const refusal = refusalOf(() => cbor.readItem(Buffer.from(hex, "hex")));
+  check(id, !refusal && same(cbor.writeItem(cbor.readItem(Buffer.from(hex, "hex"))), written), "does not read back to itself");
+}
+
 const entries = [];
 for (const [family, vectors] of Object.entries(families)) {
   for (const v of vectors) {
     check(v.id, v.id.startsWith(family + "/") && /^[a-z]+\/[a-z0-9-]+$/.test(v.id), "an id is <family>/<name>");
     check(v.id, !built.has(v.id), "an id is used once");
-    const { bytes, extra } = builders[family](v);
-    built.set(v.id, { bytes, vector: v });
+    const { bytes, json, extra } = builders[family](v);
+    // A binary document is a `.cbor` file; the canonical text it is paired with is the `.json` file beside it.
+    const file = family === "binary" ? `${v.id}.cbor` : `${v.id}.json`;
+    built.set(v.id, { bytes, vector: v, file });
+    if (json) built.set(`${v.id} (text)`, { bytes: json, file: `${v.id}.json` });
     entries.push({
       id: v.id,
       family,
       kind: v.kind,
-      profile: "core",
+      profile: v.profile ?? (family === "binary" ? "binary" : "core"),
       roles: rolesOf(family, v),
       clause: v.clause,
-      file: `${v.id}.json`,
+      file,
       sha256: sha256Hex(bytes),
       description: v.description,
       ...extra,
+      ...(json ? { json: { file: `${v.id}.json`, sha256: sha256Hex(json) } } : {}),
     });
   }
 }
@@ -201,7 +289,10 @@ const manifest = {
   formatVersion: MANIFEST_FORMAT,
   specification: "Fuaran.RPC",
   specificationVersion: SPECIFICATION_VERSION,
-  profiles: [{ name: "core", roles: ["caller", "server"] }],
+  profiles: [
+    { name: "core", roles: ["caller", "server"] },
+    { name: "binary", roles: ["caller", "server"] },
+  ],
   contract: {
     vector: "contract/catalogue",
     file: "contract/catalogue.json",
@@ -209,20 +300,20 @@ const manifest = {
   },
   vectors: entries,
 };
-built.set("manifest", { bytes: utf8(pretty(manifest) + "\n") });
+built.set("manifest", { bytes: utf8(pretty(manifest) + "\n"), file: "manifest.json" });
 
 let differing = 0;
-for (const [id, { bytes }] of built) {
-  const path = join(corpus, `${id}.json`);
+for (const { bytes, file } of built.values()) {
+  const path = join(corpus, file);
   if (write) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, bytes);
   } else if (!existsSync(path)) {
     differing++;
-    console.error(`MISSING   corpus/${id}.json`);
+    console.error(`MISSING   corpus/${file}`);
   } else if (!same(readFileSync(path), bytes)) {
     differing++;
-    console.error(`DIFFERS   corpus/${id}.json is not what its model and the text give`);
+    console.error(`DIFFERS   corpus/${file} is not what its model and the text give`);
   }
 }
 for (const f of failures) console.error(`REFERENCE ${f}`);

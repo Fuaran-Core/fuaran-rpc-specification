@@ -240,3 +240,159 @@ says so when it does.
 **Why.** No independent host has certified yet (D8), and the profiles that complete the protocol are not
 written. Calling this `1.0.0` would promise a stability nothing has tested. A `1.0.0` waits at least for a
 second host to certify against the corpus unchanged.
+
+## D15. The binary profile is a transport encoding of two documents (2026-12-07)
+
+**Decision.** The profile `binary` (section 10, version `0.2.0`) encodes a method's arguments document and
+its result, and nothing else. The contract document, its identity, the error envelope and the manifest stay
+canonical JSON. Every identity, digest and address this specification defines is still computed over
+canonical text.
+
+**Why.** The two documents are the whole of what a call carries when it works, so they are where a smaller,
+faster encoding pays. Everything else is either read once (a contract document), read by a person as often
+as by a program (an error), or the pre-image of an identity that must not have two values.
+
+No decision taken anywhere makes a binary encoding the pre-image of an identity, a digest or a signature.
+Whether one ever will be is open, and this profile does not prejudge it: its rules are rules for bytes in
+transit. In particular its numeric rule (D17) is chosen for a typed wire and is not offered as the rule of
+an identity encoding, which would have to work without a declared type.
+
+**What a batch or a frame is in this encoding.** Nothing, in this version. The profiles `batching`,
+`streaming` and `jobs` are still reserved, and section 10.1 says that until one of them rules, a frame of
+any of them is canonical text. A later profile that carries several calls in one request decides for itself
+whether its frame has a binary form; it inherits the two documents of section 10.4 unchanged if it does.
+
+## D16. A binary document is the image of a JSON document (2026-12-07)
+
+**Decision.** Section 10 defines an item for each type and then says that a binary document stands for
+exactly one canonical text, and each canonical text for exactly one binary document. A fault that sections
+4 and 5.3 describe has, in the binary encoding, the same code at the same path.
+
+**Why.** Two encodings with two sets of rules drift. Defining the second as the image of the first means
+there is one statement of what a record, a union, an optional argument, a constraint or a canonical order
+is, and the binary encoding cannot disagree with it. It also lets a host implement the binary reader as a
+conversion in front of the decoder it already has, so that one decoder judges both encodings, and whatever
+that decoder is known to do is known of both.
+
+It is why the corpus pairs each binary document with its text (D20): the pair is the testable form of the
+claim.
+
+**Rejected.** A self-contained definition, with its own optionality and refusal rules. It would have read
+more easily in isolation and been a second protocol.
+
+## D17. Each type has one item, and a number's kind is its type's (2026-12-07)
+
+**Decision.** The item of a value is fixed by its declared type (section 10.3). A float is always a float
+item, in the shortest of the three widths, with one not-a-number and one zero; an integer type is always an
+integer item; no item is read as another. `int64`, `timeOfDay` and `duration` are integers, `bytes` is a
+byte string, and `decimal` keeps its digits in a text string.
+
+**Why.**
+
+- *A float is never an integer item.* RFC 8949's deterministic rules leave a choice here and some profiles
+  of it write an integral float as an integer. With a declared type that saves a byte or two and costs the
+  rule that a value has one item per type: a reader would have to accept two kinds where a float is
+  declared. The type is known on both sides, so the kind is fixed and the reader is strict.
+- *Not-a-number and the infinities are float items.* The text spells them as strings because JSON has no
+  number for them (section 2.5). CBOR has, so the strings are not carried over.
+- *No negative zero.* Section 2.5 writes every zero as `0`. A binary document that distinguished the two
+  zeros would stand for no canonical text, or for one that reads back differently.
+- *The scalars the text carries in strings take their natural item.* They are in strings in JSON because no
+  JSON number holds them in every host (section 4.6). A CBOR integer holds an `int64` exactly and a byte
+  string holds bytes, so the reason is gone. A time of day and a duration are counts of 100 nanoseconds, the
+  unit the text's seven digits already imply.
+- *A decimal stays text.* No item used here holds an arbitrary decimal exactly, and the tagged forms CBOR
+  offers would bring tags into an encoding that otherwise needs none. The text's one spelling is already a
+  canonical form.
+- *An `int` outside 32 bits is `WrongKind`, an `int64` outside 64 is `OutOfRange`.* These are the codes
+  sections 4.2 and 4.6 give the same faults, kept so that D16 holds.
+
+## D18. One canonical order for a set, in both encodings (2026-12-07)
+
+**Decision.** A set and a keyed map are in the order of section 4.10 in the binary encoding too: ascending
+by the canonical *text* of each element or key. The entries of a CBOR map (a record, a union, a map, an
+arguments document) are in RFC 8949's order, by the bytes of their keys.
+
+**Why.** The order of a set is part of the value's one spelling, and a host computes it once, from the
+value. If the binary encoding ordered a set by its items' bytes, a host would hold two orders for one
+value, and converting a document between encodings would mean sorting it again, with the keys 1, 2 and 10
+changing places. Under one order a conversion is structural.
+
+The entries of a map are different: their order is not a property of the value but of the spelling of an
+object, the text has its own rule for it (section 2.3), and RFC 8949's rule is what every deterministic
+CBOR writer already implements. Section 10.2 says in so many words that the two differ.
+
+**Cost.** A host that writes a set in the binary encoding computes the canonical text of its elements to
+order them. For the scalar element types a set usually has, that is the value's own spelling.
+
+## D19. The binary reader reads one spelling, and keeps the refusal codes (2026-12-07)
+
+**Decision.** A binary document is read only in the spelling it is written in. Everything else is refused,
+with the code `InvalidJson` at the empty path for bytes that are not one item in that spelling, and
+`LimitExceeded` for nesting past the bound of section 2.6. No new code is added to Appendix A.
+
+**Why.** Section 2.6 reads more than section 2 writes because JSON is written by hand and by many writers.
+A binary document is written by a program from a declaration, so there is no one to be lenient to, and a
+second accepted spelling would be a second pre-image for anything computed over the bytes.
+
+The code keeps its name because Appendix A is a closed set shared with a published decoder, and the code
+means "this document was not read at all", which is as true of bytes as of text. A second code for the same
+event would make every caller handle two.
+
+## D20. The request's media type chooses the encoding, and `415` means "not run" (2026-12-07)
+
+**Decision.** A caller asks for the binary encoding by sending `Content-Type: application/cbor`. The reply
+to a call that ran is in the encoding of the request; a failure is always the JSON envelope. A server that
+does not serve the profile answers with the check it already has (check 3 of section 5.6: `rejected`,
+category `user`, status `415`), and a caller that receives that answer may send the call again in JSON.
+Section 6.8 now reserves status `415` to check 3.
+
+**Why.**
+
+- *The media type, not a new header.* HTTP already has the field that says what a body is. A server of
+  `0.1.0` refuses `application/cbor` at check 3 without knowing this profile exists, so the profile needs
+  no rule from a host that does not implement it, and no discovery step.
+- *Symmetric.* A request in one encoding answered in another doubles the cases a caller and every
+  intermediary must handle and buys nothing: a caller that can write the binary encoding can read it.
+  `Accept` is still honoured, as a check, so a caller that lists only another type learns so with `406`.
+- *The error envelope stays JSON.* The first reply a caller of this profile may see is a refusal from a
+  server that has never heard of it, and that reply is JSON whatever is decided here. A second, binary
+  envelope would be read only by callers that must read the JSON one anyway.
+- *The fallback is safe because of the order of checks.* Check 3 comes before the call is admitted, so a
+  `415` from it means the method did not run, and the resend is safe for a method that is not idempotent.
+  That inference needs `415` to mean check 3 and nothing else, so section 6.8, which lets a host send
+  another status than the default, now excludes `415` from that freedom. This narrows a rule of `0.1.0`
+  and Appendix B says so. No vector changed.
+- *Nothing is remembered by the server.* The choice is per request, so there is no state to lose and a
+  connection that does not ask is unchanged by construction.
+
+**Rejected.** Asking with `Accept` alone, for a binary reply to a JSON request: it makes the encodings of a
+call independent, which is the doubled case above. A header of this protocol's own: it would need a rule
+for servers that predate it.
+
+## D21. The binary corpus is pairs, in files that say what they are (2026-12-07)
+
+**Decision.** The family `binary` holds each document as a `.cbor` file. A vector of kind `round-trip` also
+has the canonical text of the same value beside it, named by the manifest member `json`, and a harness
+crosses the pair in both directions (section 8.6). `corpus/.gitattributes` marks `.cbor` files as not text.
+The manifest's `formatVersion` stays `1`.
+
+**Why.** D16 is a claim about two files, so the corpus holds two files and the manifest digests both. A
+host that only round-tripped the binary document could pass with a consistent encoding of the wrong value.
+
+The files end in `.cbor` because the rule that every file ends in `.json` existed to let a checkout treat
+the corpus as text (D13), and these files are not text: one carriage-return rewrite inside a byte string
+changes a digest. The attribute file is the one file under `corpus/` that is not a vector, and the manifest
+check requires it.
+
+The format version stays because nothing a harness of `0.1.0` reads has moved: the new members are on
+vectors of a profile it does not run, and section 8.5 now says that additions of this kind keep the number.
+
+## D22. Version 0.2.0 (2026-12-07)
+
+**Decision.** This is version `0.2.0`.
+
+**Why.** A profile was added and a rule of `0.1.0` was narrowed (D20), which is more than a correction and,
+before `1.0.0`, is what the second number is for (D14). Every vector of `0.1.0` has the bytes it had, and a
+host that conformed to `core` under `0.1.0` conforms under `0.2.0` unless it sent status `415` for
+something other than check 3.

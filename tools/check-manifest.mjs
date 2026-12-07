@@ -79,7 +79,13 @@ const generic = (v) =>
 for (const v of vectors) {
   const at = v.id ?? "(a vector without an id)";
   for (const m of MEMBERS) if (v[m] === undefined) fail(`${at}: has no '${m}'`);
-  if (v.file !== `${v.id}.json`) fail(`${at}: its file is not <id>.json`);
+  // A binary document is a `.cbor` file, and a round-trip one is paired with the text beside it (section 8.4).
+  const binary = v.family === "binary";
+  if (v.file !== `${v.id}.${binary ? "cbor" : "json"}`) fail(`${at}: its file is not <id>.${binary ? "cbor" : "json"}`);
+  const paired = binary && v.kind === "round-trip";
+  if (paired !== (v.json !== undefined)) fail(`${at}: a binary round-trip vector, and no other, carries 'json'`);
+  if (v.json && v.json.file !== `${v.id}.json`) fail(`${at}: its paired text is not <id>.json`);
+  if (binary && !["arguments", "result"].includes(v.document)) fail(`${at}: its 'document' is not arguments or result`);
   if (v.family !== String(v.id).split("/")[0]) fail(`${at}: its family is not the first part of its id`);
   if (!KINDS.includes(v.kind)) fail(`${at}: '${v.kind}' is no kind of section 8.6`);
   const roles = profiles.get(v.profile);
@@ -92,25 +98,35 @@ for (const v of vectors) {
   if (section === undefined) fail(`${at}: clause ${v.clause} is no section of ${SPEC}`);
   else if (!section.includes("`" + v.id + "`")) fail(`${at}: section ${v.clause} of ${SPEC} does not cite it`);
 
-  // The file is there and is the bytes the manifest describes.
-  const path = join(corpus, String(v.file));
-  if (!existsSync(path)) {
-    fail(`${at}: corpus/${v.file} is missing`);
-    continue;
-  }
-  const bytes = readFileSync(path);
-  if (sha256(bytes) !== v.sha256) fail(`${at}: corpus/${v.file} does not have the digest the manifest records`);
-  if (bytes.includes(0x0d)) fail(`${at}: corpus/${v.file} holds a carriage return, which a checkout may rewrite`);
-  if (["hash", "round-trip", "table"].includes(v.kind)) {
-    let text;
-    try {
-      text = canonical(generic(JSON.parse(bytes.toString("utf8"))));
-    } catch (e) {
-      fail(`${at}: corpus/${v.file} is not a JSON document (${e.message})`);
+  // Each file is there and is the bytes the manifest describes. A text file holds no carriage return, and
+  // the text of a hash, round-trip or table vector is canonical; a binary file is bytes and nothing is asked
+  // of them here but their digest.
+  const texts = binary ? (v.json ? [v.json] : []) : [{ file: v.file, sha256: v.sha256 }];
+  const files = binary ? [{ file: v.file, sha256: v.sha256 }, ...texts] : texts;
+  let bytes;
+  for (const f of files) {
+    const path = join(corpus, String(f.file));
+    if (!existsSync(path)) {
+      fail(`${at}: corpus/${f.file} is missing`);
+      continue;
     }
-    if (text !== undefined && Buffer.compare(Buffer.from(text, "utf8"), bytes) !== 0)
-      fail(`${at}: corpus/${v.file} is not canonical text`);
+    const read = readFileSync(path);
+    if (f.file === v.file) bytes = read;
+    if (sha256(read) !== f.sha256) fail(`${at}: corpus/${f.file} does not have the digest the manifest records`);
+    if (!texts.includes(f)) continue;
+    if (read.includes(0x0d)) fail(`${at}: corpus/${f.file} holds a carriage return, which a checkout may rewrite`);
+    if (["hash", "round-trip", "table"].includes(v.kind)) {
+      let text;
+      try {
+        text = canonical(generic(JSON.parse(read.toString("utf8"))));
+      } catch (e) {
+        fail(`${at}: corpus/${f.file} is not a JSON document (${e.message})`);
+      }
+      if (text !== undefined && Buffer.compare(Buffer.from(text, "utf8"), read) !== 0)
+        fail(`${at}: corpus/${f.file} is not canonical text`);
+    }
   }
+  if (bytes === undefined) continue;
 
   if (v.kind === "accept") {
     const target = byId.get(v.canonical);
@@ -138,7 +154,11 @@ for (const v of vectors) {
 }
 
 // Every file under corpus/ is enumerated: a fixture the manifest forgot is one no host ever runs.
-const enumerated = new Set(vectors.map((v) => v.file));
+const enumerated = new Set(vectors.flatMap((v) => [v.file, v.json?.file]));
+// The one file under corpus/ that is not a vector: it tells a checkout that a `.cbor` file is not text.
+enumerated.add(".gitattributes");
+if (!/^\*\.cbor\s+(-text|binary)\s*$/m.test(existsSync(join(corpus, ".gitattributes")) ? readFileSync(join(corpus, ".gitattributes"), "utf8") : ""))
+  fail("corpus/.gitattributes: does not mark *.cbor as not text, so a checkout may rewrite a binary document");
 const walk = (dir, prefix) => {
   for (const name of readdirSync(dir)) {
     const rel = prefix ? `${prefix}/${name}` : name;

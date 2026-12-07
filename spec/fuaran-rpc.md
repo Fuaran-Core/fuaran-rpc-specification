@@ -1,6 +1,6 @@
 # The Fuaran.RPC specification
 
-Specification version: `0.1.0`
+Specification version: `0.2.0`
 
 This document specifies Fuaran.RPC: how a method declared once in a contract document is called over HTTP,
 what bytes cross, and what each side does when a call cannot be served. It is written to be implemented from
@@ -21,10 +21,12 @@ behaviour nor its source settles it.
 - **Version negotiation**: how a caller states the schema version it speaks and what a server answers when
   it does not serve that version (section 7).
 - **Conformance**: the profiles a host may claim, and the corpus that decides a claim (section 8).
+- **The binary encoding**: a second encoding of a call's arguments and result, for a caller that asks for it
+  (section 10). It is a profile of its own, and a host of the core profile implements none of it.
 
 It does not specify who a caller is or how it proves that, what a host's policy admits, or how a host stores
-or records anything. Those are the host's. Batches, streams, long-running jobs and a binary encoding are not
-in this version; section 8.3 reserves their names.
+or records anything. Those are the host's. Batches, streams and long-running jobs are not in this version;
+section 8.3 reserves their names.
 
 ### 1.2 Key words and terms
 
@@ -709,7 +711,9 @@ Corpus: `error/cancelled`, `error/declined`.
 
 A server sends an envelope with the status of this table unless section 5.6 names another for the check
 that failed. The table is a default: a host behind machinery that needs another status MAY send another, and
-a caller reads the envelope either way (section 5.5).
+a caller reads the envelope either way (section 5.5). The one status a host MUST NOT send for anything else
+is `415`: it is the status of check 3 of section 5.6 alone, because a caller of section 10.5 learns from it
+that a call was not run.
 
 | Envelope | Status |
 |---|---|
@@ -860,23 +864,32 @@ identity (section 3.8), as every change does.
 Conformance is claimed for a **profile**, in a **role**. A profile is a named, bounded part of this
 specification with the vectors that decide it. A role is a side: `caller` or `server`. A host claims
 "profile `core`, role `caller`", "profile `core`, role `server`", or both, and nothing wider than what it
-ran.
+ran. A profile other than `core` is claimed in the same words, by a host that also claims `core` in that
+role.
 
 ### 8.2 The core profile
 
-The profile `core` is all of this version: the contract document and its identity (section 3), the value
+The profile `core` is sections 2 to 7: the contract document and its identity (section 3), the value
 encodings (sections 2 and 4), a call over HTTP for a method of shape `call` (section 5), the error envelope
 (section 6) and version negotiation (section 7).
 
-It is bounded so that a host certifies with no batching, no streaming and no jobs:
+It is bounded so that a host certifies with no batching, no streaming, no jobs and no binary encoding:
 
 - A `core` server registers methods of shape `call`. It does not register a method of shape `stream` or
   `job`, and answers a request for one as it answers any route it has not registered (section 5.6).
 - A `core` caller calls methods of shape `call`. It still reads a contract document that declares the other
   shapes, and computes its identity: the fixture contract declares all three.
 - One request carries one call, and one reply answers it.
+- Every document is JSON. A `core` server answers a request in another encoding at check 3 of section 5.6,
+  and a `core` caller never sends one.
 
-### 8.3 Reserved profiles
+### 8.3 The binary profile and the reserved profiles
+
+The profile `binary` is section 10: the binary encoding of a method's arguments document and of its result,
+and the rule by which a request chooses it. It adds to `core` and replaces none of it. A `binary` server
+serves every request a `core` server serves, with the same answer, and serves the binary encoding of the
+same methods as well. A `binary` caller can send a call in either encoding, reads a failure in JSON, and
+falls back as section 10.5 says when a server does not serve the profile.
 
 These profile names are reserved for later versions of this specification. A host MUST NOT claim one, and a
 manifest of this version lists no vector under one.
@@ -886,7 +899,6 @@ manifest of this version lists no vector under one.
 | `batching` | Several calls in one request. |
 | `streaming` | The wire of a method of shape `stream`. |
 | `jobs` | The wire of a method of shape `job`. |
-| `binary` | A binary encoding of the documents of this specification. |
 
 ### 8.4 The corpus
 
@@ -899,14 +911,20 @@ directory per **family**:
 | `request` | The body of a request: an arguments document, or bytes a server must refuse. |
 | `reply` | The body of a successful reply: a result. |
 | `error` | An error envelope, or bytes a caller must refuse to read as one. |
-| `negotiation` | A table of cases for a rule of section 7. |
+| `negotiation` | A table of cases for a rule of section 7 or of section 10.5. |
+| `binary` | A binary document (section 10): an arguments document or a result, or bytes a host must refuse to read as one. |
 
 A vector file's bytes are the wire document, exactly: nothing is added, and there is no trailing line feed
-unless the vector exists to show one. No vector file holds a carriage return. Every file ends in `.json`
-whatever its bytes are.
+unless the vector exists to show one. A file of the `binary` family ends in `.cbor` and is bytes; every other
+file ends in `.json` whatever its bytes are, and holds no carriage return.
 
-Every `request` and `reply` vector is of a method of the fixture contract `contract/catalogue`. The manifest
-is the only index: a host's harness reads it and never lists the directory.
+A `binary` vector of kind `round-trip` is a **pair**: beside the binary document lies the canonical text of
+the same value, in a file of the same name ending in `.json`. The pair is what holds the two encodings to
+one meaning. `corpus/.gitattributes` is the one file of the corpus that is not a vector: it tells a checkout
+that a `.cbor` file is not text.
+
+Every `request`, `reply` and `binary` vector is of a method of the fixture contract `contract/catalogue`. The
+manifest is the only index: a host's harness reads it and never lists the directory.
 
 ### 8.5 The manifest
 
@@ -921,6 +939,9 @@ readable by section 2.6.
 | `profiles` | The profiles the corpus decides, each `{"name": ..., "roles": [...]}`. |
 | `contract` | The fixture contract: `vector` (its vector's id), `file`, and `identity` (section 3.8). |
 | `vectors` | The vectors, in a stable order. |
+
+A version of this text that adds a profile, a family or a member of a vector keeps `formatVersion`. A harness
+ignores a member it does not know, and never opens the file of a vector whose profile it does not run.
 
 Each vector has these members:
 
@@ -941,8 +962,10 @@ and, by family and kind:
 | Member | On | Holds |
 |---|---|---|
 | `identity` | `contract` | The identity the document has. |
-| `method`, `schema` | `request`, `reply` | The method's name, and the schema version of the request. |
-| `http` | `request` | `route`: the path after `{base}/`. `headers`: the request's `Content-Type` and `Fuaran-Rpc-Schema` fields. |
+| `method`, `schema` | `request`, `reply`, `binary` | The method's name, and the schema version of the request. |
+| `http` | `request`, and `binary` when `document` is `arguments` | `route`: the path after `{base}/`. `headers`: the request's `Content-Type` and `Fuaran-Rpc-Schema` fields. |
+| `document` | `binary` | `arguments` or `result`: which of the two documents of section 10.4 the file is. |
+| `json` | `binary`, `round-trip` | The paired text: `file`, relative to `corpus/`, and `sha256`, the digest of its bytes. |
 | `value` | `round-trip`, and `accept` except in `contract` | The value the bytes encode, in the notation below. |
 | `canonical` | `accept` | The id of the `round-trip` or `hash` vector that is the canonical text of the same value. |
 | `expected` | `reject` | `code` and `path`: the refusal of section 4.13. |
@@ -972,7 +995,13 @@ it claims. By kind:
 | `table` | Reads the file, a canonical JSON array of cases, and runs its rule on every case. |
 
 A `request` vector is decoded and encoded as the arguments document of `method`; a `reply` vector as that
-method's result; an `error` vector as an error envelope.
+method's result; an `error` vector as an error envelope. A `binary` vector is decoded and encoded, in the
+binary encoding, as what `document` names: the arguments document of `method`, or its result.
+
+For a `binary` vector of kind `round-trip` the harness also crosses the pair, in both directions: it decodes
+the binary file and writes the canonical text of what it read, which is the paired file byte for byte; and
+it decodes the paired file and writes the binary document, which is the binary file byte for byte. A host
+that passes holds one value for the two files.
 
 For a `round-trip` vector a role runs at least the direction it performs on the wire: a caller encodes a
 request and decodes a reply and an error envelope; a server decodes a request and encodes a reply and an
@@ -980,7 +1009,11 @@ error envelope. A host that has both directions of a document runs both.
 
 The cases of `negotiation/header` are `{"field": <field value>}` with `version` when the value states one
 (section 7.2). The cases of `negotiation/choose` are `{"spoken": [...], "served": [...]}` with `chosen` when
-the two have a version in common (section 7.4).
+the two have a version in common (section 7.4). The cases of `negotiation/encoding` are `{"serves": <bool>}`
+with `contentType` and `accept` when the request carries those fields, and either `encoding`, `json` or
+`binary`, or `status`, `415` or `406` (section 10.5); `serves` is whether the server serves the binary
+profile. The rule is a function of the three, and a harness runs it on every case: with the profile served
+where `serves` is `true`, and not served where it is `false`.
 
 A harness MUST fail when the number of vectors it ran is not the number the manifest lists for its profile
 and role, counted from the manifest when it runs. A harness that can only pass proves nothing: a host SHOULD
@@ -1003,6 +1036,237 @@ profile.
   version may add a member to a case, which callers of this version ignore (section 6.9). A new case, reason
   or category is never sent to a caller that has not asked for a profile that defines it.
 - **Member names.** `$type` is the discriminator of every union and is never a field name.
+- **Media types.** The media type of a request's body names its encoding. This version defines two:
+  `application/json` (section 5.2) and `application/cbor` (section 10.5). A later profile that adds an
+  encoding names its media type, and a server answers a media type it does not serve at check 3 of section
+  5.6.
+
+## 10 The binary encoding
+
+The profile `binary` (section 8.3) gives a second encoding of two documents: a method's arguments document
+and its result. It is deterministic CBOR (RFC 8949, section 4.2.1), narrowed until a value has exactly one
+sequence of bytes.
+
+A connection that does not ask for it is unchanged. Every rule of sections 2 to 7 stands as it is written,
+and a host that does not serve this profile needs nothing in this section but the answer section 5.6 already
+gives.
+
+### 10.1 What it encodes
+
+The binary encoding is of the arguments document of a request (section 5.3) and of the result in the reply
+to a call that ran (section 5.4). Each is called a **binary document** here.
+
+Everything else stays the canonical text of section 2:
+
+- **The contract document and its identity.** A contract has one identity (section 3.8), computed over its
+  canonical text, whichever encoding its calls cross in. No binary form of a contract document is defined.
+- **The error envelope.** A call that fails is answered as section 5.5 says, in JSON, whatever encoding the
+  request was in. A caller of this profile therefore reads two encodings: the binary one for a result, and
+  the text for a failure.
+- **The manifest**, and every table of the corpus.
+- **A batch, a stream and a job.** This version defines no binary form of anything a reserved profile of
+  section 8.3 will define. Until such a profile says otherwise, a frame of any of them is canonical text.
+
+A binary document is the **image** of a JSON document. Each binary document that is read stands for exactly
+one canonical text, and each canonical text of an arguments document or a result has exactly one binary
+document. Two things follow, and a host may rely on both:
+
+- A value means the same in the two encodings. Whatever a host derives from a call's arguments (the key
+  under which a caller reuses an answer, for one) it derives from the canonical text, and a call sent in
+  either encoding gives the same one.
+- A fault is the same fault. A host that reads a binary document gives, for a fault sections 4 and 5.3
+  describe, the code and the path those sections give for the same fault in the text. Sections 10.2 and
+  10.3 add the faults that only bytes can have.
+
+### 10.2 Items and their bytes
+
+A binary document is one CBOR data item, an **item** here, of one of seven kinds:
+
+| Item | In CBOR |
+|---|---|
+| An integer | Major type 0 or 1: a value from -2^64 to 2^64 - 1. |
+| A float | Major type 7 with additional information 25, 26 or 27: an IEEE 754 value in 16, 32 or 64 bits. |
+| A text string | Major type 3. |
+| A byte string | Major type 2. |
+| `true`, `false` | The simple values 21 and 20. |
+| An array | Major type 4: items in order. |
+| A map | Major type 5: entries, each a key that is a text string and a value that is an item. |
+
+Each item has one spelling, and a host MUST write that spelling and MUST refuse every other:
+
+- **Heads.** The argument of a head (an integer's value, a string's length, an array's or a map's count) is
+  in the fewest bytes that hold it: in the head byte itself below 24, then in one, two, four or eight bytes.
+- **Lengths.** Every string, array and map states its length. There is no indefinite length and no break.
+- **Floats.** A float is in the shortest of the three widths that holds its value exactly. Not-a-number is
+  the three bytes `f9 7e 00` and no other. Zero is `f9 00 00`: there is no negative zero, as there is none in
+  section 2.5. The infinities are `f9 7c 00` and `f9 fc 00`.
+- **Text.** A text string's bytes are well-formed UTF-8. They are the characters themselves: nothing is
+  escaped and nothing is normalised.
+- **Maps.** The entries of a map are in ascending order of the bytes of their keys' spellings, compared byte
+  by byte. A key's spelling begins with its length, so a shorter key stands before a longer one, and keys of
+  one length are in the order of their UTF-8 bytes. A key appears once. **This is not the member order of
+  section 2.3**: a host orders the entries of a map for this encoding and the members of an object for the
+  text by two different rules.
+- **Nothing else.** No tag (major type 6). No simple value but `true` and `false`: `null` and `undefined`
+  have no place, because no value stands for absence (section 4.12). No map key that is not a text string.
+- **One item.** A binary document is exactly one item. No byte follows it, and no bytes at all is not a
+  document.
+
+Bytes that are not one item in this spelling are not read, and the refusal is the one section 2.6 gives a
+text that is not read: the code `InvalidJson`, at the empty path. The code keeps its name in this encoding;
+it means that the document has no inside to point into (Appendix A).
+
+Arrays and maps nest at most 512 deep, counting the outermost as one, as section 2.6 bounds a text. A host
+MUST read a document nested that deep and MUST refuse a deeper one with the code `LimitExceeded`, at the path
+of the first array or map that exceeds the bound.
+
+Unlike section 2.6, nothing more is read than is written. A binary document has no white space, no escape
+and no second spelling of a number, so there is nothing for a reader to tolerate.
+
+Corpus: `binary/reject-empty`, `binary/reject-truncated`, `binary/reject-trailing-bytes`,
+`binary/reject-indefinite-length`, `binary/reject-head-not-shortest`, `binary/reject-integer-not-shortest`,
+`binary/reject-float-not-shortest`, `binary/reject-negative-zero`, `binary/reject-not-a-number-payload`,
+`binary/reject-text-not-utf8`, `binary/reject-map-order`, `binary/reject-map-repeat`,
+`binary/reject-map-key-kind`, `binary/reject-null`, `binary/reject-tag` and `binary/reject-nesting`.
+
+### 10.3 The item of each type
+
+The item of a value is fixed by the value's declared type. An item of another kind than the table gives is
+refused `WrongKind` at the value. No item is read as another: an integer is not read where a float is
+declared, a text string is not read where an integer is, and the reverse.
+
+| Type | Item | Refused |
+|---|---|---|
+| `str` | A text string of the string's characters. | |
+| `int` | An integer from -2147483648 to 2147483647. | An integer outside that range: `WrongKind`, as section 4.2 refuses the token. |
+| `float` | A float. Never an integer, whatever the value. | |
+| `bool` | `true` or `false`. | |
+| An enumeration | A text string that is one of the cases. | Another text string: `UnknownTag`. |
+| `int64` | An integer from -9223372036854775808 to 9223372036854775807. | An integer outside that range: `OutOfRange`. |
+| `decimal` | A text string holding the one spelling of section 4.6. | A text string that is not that spelling: `OutOfRange`. |
+| `bytes` | A byte string of the bytes. | |
+| `timeOfDay` | An integer: the time since midnight in units of 100 nanoseconds, from 0 to 863999999999. | An integer outside that range: `OutOfRange`. |
+| `duration` | An integer: the duration in units of 100 nanoseconds, from -2^63 to 2^63 - 1. | An integer outside that range: `OutOfRange`. |
+| A record | A map with one entry for each field that is present, keyed by the field's name. | As section 4.7. |
+| A union | A map with the entry `$type`, a text string naming the case, and the case's fields as a record's, in the same map. | As section 4.8. |
+| A list | An array of the elements' items, in order. | |
+| A tuple | An array with exactly one item per component, in order. | As section 4.9. |
+| A map | A map with one entry per entry, keyed by the key. | |
+| A set | An array of the elements' items, in the canonical order of section 4.10. | As section 4.10. |
+| A keyed map | An array of entries, each an array of two items, the key's and the value's, in the canonical order of section 4.10. Not a map. | As section 4.10. |
+
+**The numeric rule.** A number is an integer item or a float item, and the declared type says which. An
+`int`, an `int64`, a `timeOfDay` and a `duration` are integer items; a `float` is a float item, in the
+shortest width, with the one not-a-number and the one zero of section 10.2; a `decimal` is neither, and
+keeps its digits in a text string, because no item of this encoding holds an arbitrary decimal exactly. So
+the three strings by which the text spells a float that is not finite do not exist here, nor do the strings
+by which it carries an `int64`, `bytes`, a `timeOfDay` and a `duration`: each of those types has an item of
+its own.
+
+**Presence** is the text's. A `required` field is always written, an `optional` one is left out when it has
+no value, and an `omitDefault` one is left out at its default and read when it is written there (section
+4.7). `nothing` has no item, as it has no text (section 4.11).
+
+**Order.** The canonical order of a set and of a keyed map is section 4.10's and no other: ascending by the
+canonical *text* of each element or key, in this encoding as in the text. It is not the order of the items'
+bytes. A host that writes a set here orders it exactly as it orders it for the text, so a value has one
+order whichever encoding carries it; the keys 1, 2 and 10 stand in the order 1, 10, 2 in both.
+
+A refusal is at the path section 4 gives it: member names and array indices from the document's root, where
+an entry of a map is named by its key.
+
+Corpus: `binary/probe`, `binary/probe-low` and `binary/probe-high` each hold one value of every type in the
+table. `binary/probe-float-half`, `binary/probe-float-single`, `binary/probe-float-subnormal`,
+`binary/probe-float-integral`, `binary/probe-float-not-a-number` and `binary/probe-float-infinity` are the
+float in each of its widths. `binary/reject-int-float`, `binary/reject-int-range`,
+`binary/reject-float-integer`, `binary/reject-bool-integer`, `binary/reject-bytes-text`,
+`binary/reject-int64-text`, `binary/reject-int64-range`, `binary/reject-time-of-day-text`,
+`binary/reject-time-of-day-range`, `binary/reject-duration-range`, `binary/reject-decimal-spelling`,
+`binary/reject-enum-case`, `binary/reject-tuple-arity`, `binary/reject-set-order`,
+`binary/reject-keyed-map-order`, `binary/reject-keyed-map-entry`, `binary/reject-keyed-map-map` and
+`binary/reject-map-value` are refused.
+
+### 10.4 The two documents
+
+**The arguments document** is a map with one entry for each argument that is present, keyed by the
+argument's name. It is read and written exactly as the map of a record whose fields are the method's
+arguments, and every rule of section 5.3 holds of it: arguments are bound by name and never by position, a
+method with no argument takes the empty map (the one byte `a0`), an entry that names no argument is refused,
+and an argument's constraint is checked after its value is read. An item that is not a map is refused
+`WrongKind` at the empty path.
+
+**The result** is the value's item, at the method's declared result type, with no wrapper: a string result
+is a text string, an integer result an integer, a list result an array. A method that declares `nothing`
+answers no body, as section 5.4 says.
+
+A host MUST write the one binary document a value has. There is nothing else for it to read.
+
+Corpus: `binary/arguments-get`, `binary/arguments-count`, `binary/arguments-find-defaults`,
+`binary/arguments-find-all` and `binary/arguments-put` are arguments documents; `binary/result-get`,
+`binary/result-find`, `binary/result-find-empty`, `binary/result-count` and `binary/result-probe` are
+results. `binary/reject-positional`, `binary/reject-missing-argument`, `binary/reject-undeclared-argument`,
+`binary/reject-argument-kind`, `binary/reject-constraint-length`, `binary/reject-constraint-int`,
+`binary/reject-union-missing-tag`, `binary/reject-union-tag-kind`, `binary/reject-union-unknown-case`,
+`binary/reject-union-undeclared-member`, `binary/reject-record-missing-field`, `binary/reject-result-kind`,
+`binary/reject-result-truncated` and `binary/reject-result-undeclared-member` are refused.
+
+### 10.5 Asking for it
+
+The encoding is chosen by the request, one call at a time. Nothing is agreed beforehand and nothing is
+remembered by the server.
+
+**A caller asks** by sending the request of section 5.2 with these two parts changed:
+
+| Part | Value |
+|---|---|
+| `Content-Type` | `application/cbor`, with no parameter. |
+| `Accept` | Optional. When present it admits `application/cbor`. |
+| Body | The binary document of the method's arguments (section 10.4). Always present. |
+
+`Fuaran-Rpc-Schema` is sent as section 7.2 says and means what it means there: the schema version is of the
+arguments and the result, not of their encoding.
+
+**A server that serves the profile** reads checks 3 and 4 of section 5.6 so:
+
+3. The `Content-Type` is `application/json` as section 5.2 says, or `application/cbor` with no parameter. If
+   not: `rejected`, category `user`, status `415`. The media type decides the **encoding of the request**.
+4. An `Accept` field, when present, admits the media type of the encoding of the request. If not:
+   `rejected`, category `user`, status `406`.
+
+An `Accept` field admits a media type when one of its comma-separated ranges is that media type,
+`application/*` or `*/*`, and that range's weight is not zero. A range is compared without its parameters
+and case-insensitively; a weight is the parameter `q`.
+
+The reply is in the encoding of the request, and in no other:
+
+| The call | The reply |
+|---|---|
+| Ran, and the method's result is a type | `200`, `Content-Type: application/cbor`, the binary document of the result. |
+| Ran, and the method declares `nothing` | `204`, as section 5.4 says. |
+| Failed, at any check | As section 5.5 says: the status of section 6.8, `Content-Type: application/json`, the canonical text of one error envelope. |
+
+So the encodings are never mixed in a call that ran: a request in JSON is answered in JSON whatever its
+`Accept` field lists, and one in the binary encoding is answered in it. Checks 6 and 7 read the body in the
+encoding of the request; a body that is not read is `decode`, subject `arguments`, as it is in the text.
+
+**A server that does not serve the profile** needs no rule of its own. `application/cbor` is not the
+`Content-Type` of section 5.2, so check 3 answers `rejected`, category `user`, status `415`, in JSON.
+
+**A caller that asked** reads the reply as section 5.7 says, with step 2 so: status `200` with
+`Content-Type: application/cbor` is read as the binary document of the result, and a fault in it is `decode`
+with subject `reply`; status `200` with any other `Content-Type` is `decode` with subject `reply` and
+`InvalidJson` at the empty path, because the body is not a document of the encoding the caller asked for.
+Every other status is read as before, as an error envelope in JSON.
+
+When the answer is `rejected` with category `user` and the HTTP status is `415`, the caller knows that the
+call was not run, since check 3 comes before the call is admitted. It MAY send the call again as a request
+of section 5.2, in JSON, whatever the method declares, and it MAY remember the answer and send JSON to that
+server first next time. It MUST NOT send the same call in the binary encoding again. A server MUST NOT
+answer status `415` to a request it ran or may have run.
+
+A caller that never asks sends, and is answered, exactly as sections 5 to 7 say, by a server of either kind.
+
+Corpus: `negotiation/encoding`.
 
 ## Appendix A Decode codes
 
@@ -1011,13 +1275,13 @@ codes of `DecodeCode` in the published `Fuaran.Core.Wire` package.
 
 | Code | Means |
 |---|---|
-| `InvalidJson` | The text was not read at all (section 2.6). Always at the empty path. |
+| `InvalidJson` | The document was not read at all: a text (section 2.6), or the bytes of a binary document (section 10.2). Always at the empty path. |
 | `MissingField` | A member that is required is absent. At the path the member would have. |
-| `WrongKind` | A value of another JSON kind than the type takes. At the value. |
+| `WrongKind` | A value of another JSON kind than the type takes, or an item of another kind (section 10.3). At the value. |
 | `UnknownTag` | A string outside a closed set: an enumeration's cases, a union's cases, a closed set of the envelope. At the string. |
 | `OutOfRange` | A value of the right kind that is not a value of the type: a spelling that is not canonical, a set out of order, a tuple of the wrong length, a value outside a constraint. At the value. |
 | `UndeclaredMember` | A member that names nothing declared. At the member. |
-| `LimitExceeded` | The document is past a bound: the nesting bound of section 2.6, or a size the host reads. |
+| `LimitExceeded` | The document is past a bound: the nesting bound of sections 2.6 and 10.2, or a size the host reads. |
 | `NotAdmitted` | The value is of a kind the reader's vocabulary does not admit. No rule of this version gives it; a host carries it when a decoder beneath it does. |
 | `SchemaFault` | The declaration the document was read against is itself at fault. No rule of this version gives it; a host carries it when a decoder beneath it does. |
 
@@ -1026,6 +1290,7 @@ codes of `DecodeCode` in the published `Fuaran.Core.Wire` package.
 | Specification version | Change |
 |---|---|
 | `0.1.0` | The first version: the contract document and its identity, the value encodings, the HTTP binding of a call, the error envelope, version negotiation, and the profile `core`. |
+| `0.2.0` | The profile `binary` (section 10), which was a reserved name: a binary encoding of the arguments document and the result, and how a request asks for it. The corpus gains the family `binary`, the vector `negotiation/encoding`, and the vector members `document` and `json`. No vector of `0.1.0` changed its bytes, and a host that conformed to `core` still does, with one rule of `0.1.0` narrowed: the status `415` is now the status of check 3 of section 5.6 alone (section 6.8), where a host might have sent it for another failure. |
 
 Until `1.0.0` a version may change a rule of an earlier one, and this table says so when it does. From
 `1.0.0`, a change that makes a conforming host stop conforming, or a vector change its bytes, raises the

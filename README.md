@@ -16,15 +16,20 @@ on a schema version.
 |---|---|
 | [`spec/fuaran-rpc.md`](spec/fuaran-rpc.md) | The normative text. |
 | [`corpus/manifest.json`](corpus/manifest.json) | The index of the corpus, written for a program to read. |
-| `corpus/<family>/` | The vectors. A file's bytes are the wire document. |
+| `corpus/<family>/` | The vectors. A file's bytes are the wire document: JSON in a `.json` file, and in the `binary` family CBOR in a `.cbor` file with the JSON text of the same value beside it. |
 | [`tools/`](tools) | What produces and checks the corpus, on Node's standard library alone. |
 | [`DECISIONS.md`](DECISIONS.md) | Why the text says what it says, where it had a choice. |
 | `run.ps1` | The gate. `verify.ps1` forwards to it. |
 
 ## Certifying a host
 
-A host certifies for a **profile**, in a **role** (caller, server, or both). This version defines one
-profile, `core`: a single call over HTTP, with no batching, no streaming and no jobs.
+A host certifies for a **profile**, in a **role** (caller, server, or both). This version defines two:
+
+- `core`: a single call over HTTP in JSON, with no batching, no streaming and no jobs.
+- `binary`: the same call with its arguments and its result in deterministic CBOR, for a caller that asks
+  with `Content-Type: application/cbor`. It adds to `core`. A failure is still answered in JSON, a server
+  without the profile refuses the request before running it, and the caller may then send it in JSON. A
+  connection that does not ask is unchanged.
 
 1. Clone this repository beside the host, or fetch it in the host's build.
 2. Read `corpus/manifest.json`. Never list the directory: the manifest is the only index.
@@ -33,7 +38,11 @@ profile, `core`: a single call over HTTP, with no batching, no streaming and no 
 4. Fail when the number of vectors run is not the number the manifest lists.
 
 The manifest records each file's SHA-256 digest, the value its bytes encode, and for a document that must be
-refused, the code and the path of the refusal.
+refused, the code and the path of the refusal. For a binary document that round-trips it also names the
+paired JSON text, and a harness converts each of the two files into the other.
+
+A `.cbor` file is bytes. `corpus/.gitattributes` keeps a checkout from rewriting one; a host that copies the
+corpus by another route must copy it byte for byte.
 
 ## Running the gate
 

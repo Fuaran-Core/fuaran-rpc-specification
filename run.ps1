@@ -16,8 +16,9 @@
       2. The manifest describes the tree. tools/check-manifest.mjs reads the manifest, the corpus
          and the specification, and nothing of the emitter: every enumerated file is present, every
          present file is enumerated, every digest matches its file, every canonical file is canonical
-         text, and every vector is cited by the clause it names. The emitter cannot see a fixture the
-         manifest forgot; this can.
+         text, every binary document that round-trips has its paired text beside it, and every vector
+         is cited by the clause it names. The emitter cannot see a fixture the manifest forgot; this
+         can.
 
       3. The publication sweep finds nothing. tools/check-publication.mjs reads every file the
          repository tracks or is about to track, and every commit message reachable from HEAD.
@@ -92,7 +93,8 @@ if (-not $SkipSelfTest) {
         if (Test-Path $scratch) { Remove-Item -Recurse -Force $scratch }
         New-Item -ItemType Directory -Path $scratch | Out-Null
         foreach ($dir in "corpus", "spec", "tools") {
-            Copy-Item -Recurse -Path (Join-Path $root $dir) -Destination (Join-Path $scratch $dir)
+            # -Force, so that corpus/.gitattributes is copied where a leading dot hides a file.
+            Copy-Item -Recurse -Force -Path (Join-Path $root $dir) -Destination (Join-Path $scratch $dir)
         }
     }
 
@@ -168,6 +170,42 @@ if (-not $SkipSelfTest) {
         }
         Test-Red "the canonical writer's member order changes" "emit.mjs" -Marker "DIFFERS" -Change {
             & $rewrite "tools/canonical.mjs" '.sort(ordinal)' '.sort(ordinal).reverse()'
+        }
+        # The binary family (section 10): its fixtures are bytes, and each one that round-trips is a pair.
+        $appendByte = {
+            param([string] $Relative)
+            $path = & $in $Relative
+            [System.IO.File]::WriteAllBytes($path, [byte[]] ([System.IO.File]::ReadAllBytes($path) + 0))
+        }
+        Test-Red "a binary fixture's bytes change (emitter)" "emit.mjs" -Marker "DIFFERS" -Change {
+            & $appendByte "corpus/binary/arguments-get.cbor"
+        }
+        Test-Red "a binary fixture's bytes change (manifest)" "check-manifest.mjs" -Marker "digest" -Change {
+            & $appendByte "corpus/binary/arguments-get.cbor"
+        }
+        Test-Red "a binary fixture's paired text changes" "check-manifest.mjs" -Marker "digest" -Change {
+            [System.IO.File]::AppendAllText((& $in "corpus/binary/arguments-get.json"), " ")
+        }
+        Test-Red "a binary fixture's paired text is deleted" "check-manifest.mjs" -Marker "is missing" -Change {
+            Remove-Item (& $in "corpus/binary/result-count.json")
+        }
+        Test-Red "a binary file the manifest does not list" "check-manifest.mjs" -Marker "not in the manifest" -Change {
+            [System.IO.File]::WriteAllBytes((& $in "corpus/binary/stray.cbor"), [byte[]] (0xa0))
+        }
+        Test-Red "a checkout may rewrite a binary fixture" "check-manifest.mjs" -Marker "does not mark" -Change {
+            [System.IO.File]::WriteAllText((& $in "corpus/.gitattributes"), "*.cbor text`n")
+        }
+        Test-Red "the binary writer's map order changes" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/cbor.mjs" '.sort((a, b) => Buffer.compare(a[0], b[0]))' '.sort((a, b) => Buffer.compare(b[0], a[0]))'
+        }
+        Test-Red "the binary reader stops refusing a second spelling" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/cbor.mjs" 'if (v < floor) invalid("a head that is not in its shortest form");' ''
+        }
+        Test-Red "a binary vector expects another refusal than the text gives" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/vectors.mjs" '"OutOfRange", ["big"]' '"WrongKind", ["big"]'
+        }
+        Test-Red "the encoding table expects another answer than the rule gives" "emit.mjs" -Marker "REFERENCE" -Change {
+            & $rewrite "tools/vectors.mjs" '{ contentType: "application/cbor", serves: false, status: 415 }' '{ contentType: "application/cbor", serves: false, status: 406 }'
         }
         Test-Red "a file names something private" "check-publication.mjs" -Marker "PUBLIC" -Change {
             # Assembled here so that this script does not itself hold what the sweep refuses.

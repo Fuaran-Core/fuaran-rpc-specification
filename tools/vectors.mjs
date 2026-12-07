@@ -3,6 +3,7 @@
 // A set or a keyed map is authored OUT of canonical order on purpose, so the order is the emitter's work.
 
 import { Float } from "./canonical.mjs";
+import { Flt } from "./cbor.mjs";
 import { document } from "./contract.mjs";
 
 const f = (n) => new Float(n);
@@ -560,6 +561,154 @@ const negotiation = [
     description:
       "Each case is the versions a caller speaks, the versions a method serves, and the version the caller sends. A case without a chosen version has none in common.",
   },
+  {
+    id: "negotiation/encoding",
+    kind: "table",
+    profile: "binary",
+    clause: "10.5",
+    roles: ["server"],
+    cases: [
+      { contentType: "application/json", serves: false, encoding: "json" },
+      { contentType: "application/json; charset=utf-8", serves: true, encoding: "json" },
+      { contentType: "application/cbor", serves: true, encoding: "binary" },
+      { contentType: "Application/CBOR", serves: true, encoding: "binary" },
+      { contentType: "application/cbor", serves: false, status: 415 },
+      { contentType: "application/cbor; charset=utf-8", serves: true, status: 415 },
+      { contentType: "application/cbor-seq", serves: true, status: 415 },
+      { contentType: "text/plain", serves: true, status: 415 },
+      { serves: true, status: 415 },
+      { contentType: "application/cbor", accept: "application/cbor", serves: true, encoding: "binary" },
+      { contentType: "application/cbor", accept: "application/*", serves: true, encoding: "binary" },
+      { contentType: "application/cbor", accept: "text/html, */*;q=0.5", serves: true, encoding: "binary" },
+      { contentType: "application/cbor", accept: "application/json", serves: true, status: 406 },
+      { contentType: "application/cbor", accept: "application/cbor;q=0", serves: true, status: 406 },
+      { contentType: "application/cbor", accept: "application/json", serves: false, status: 415 },
+      { contentType: "application/json", accept: "application/cbor", serves: true, status: 406 },
+      { contentType: "application/json", accept: "application/cbor, application/json", serves: true, encoding: "json" },
+    ],
+    description:
+      "Each case is a request's Content-Type and Accept field values, whether the server serves the binary profile, and the encoding the request is read and answered in. A case with a status and no encoding is refused at check 3 (415) or check 4 (406). A case without a contentType carries no such field.",
+  },
 ];
 
-export const families = { contract, request, reply, error, negotiation };
+// --- binary -----------------------------------------------------------------------------------------
+// The binary encoding (section 10). A round-trip vector is a pair: the binary document and the canonical
+// text of the same value. A vector that exists to be refused gives its bytes one of four ways: `hex`,
+// the bytes themselves; `raw`, parts that are each `{ hex }` or an item written in its one spelling;
+// `probe`, the canonical probe document with some members' items replaced by such parts; or `item`.
+
+const x = (n) => new Flt(n);
+const m = (o) => new Map(Object.entries(o));
+const valueOf = (id) => request.find((v) => v.id === id).value;
+const all = m({ $type: "All" });
+const bootsItem = { id: "i-1", price: "12.5", status: "Open", tags: ["new", "sale"], label: "Boots" };
+
+const pair = (name, document, method, schema, value, clause, description, pin) => ({
+  id: `binary/${name}`,
+  kind: "round-trip",
+  clause,
+  document,
+  method,
+  schema,
+  value,
+  description,
+  ...(pin ? { pin } : {}),
+});
+
+const refused = (name, document, method, schema, bytes, code, path, clause, description) => ({
+  id: `binary/reject-${name}`,
+  kind: "reject",
+  clause,
+  roles: [document === "arguments" ? "server" : "caller"],
+  document,
+  method,
+  schema,
+  ...bytes,
+  expected: { code, path },
+  description,
+});
+
+const unread = (name, bytes, description, code = "InvalidJson", path = []) =>
+  refused(name, "arguments", "Catalogue.get", 2, bytes, code, path, "10.2", description);
+const mistyped = (name, change, code, path, description) =>
+  refused(name, "arguments", "Catalogue.probe", 1, { probe: change }, code, path, "10.3", description);
+const misbound = (name, method, schema, item, code, path, description) =>
+  refused(name, "arguments", method, schema, { item }, code, path, "10.4", description);
+
+const binary = [
+  pair("arguments-get", "arguments", "Catalogue.get", 2, { id: "i-1" }, "10.4", "One required argument: a map of one entry, keyed by the argument's name.", "a162696463692d31"),
+  pair("arguments-count", "arguments", "Catalogue.count", 1, {}, "10.4", "A method that declares no argument: the arguments document is the empty map.", "a0"),
+  pair("arguments-find-defaults", "arguments", "Catalogue.find", 1, { filter: u("All"), limit: 20 }, "10.4", "An omitDefault argument at its default and an optional argument that is absent: neither is written, as in the text."),
+  pair("arguments-find-all", "arguments", "Catalogue.find", 2, { filter: u("ByStatus", { status: "Closed" }), limit: 50, after: "i-9" }, "10.4", "Every argument written. The entries are in the order of section 10.2 (after, limit, filter), which is not the member order of the paired text (after, filter, limit)."),
+  pair("arguments-put", "arguments", "Catalogue.put", 2, { item: boots, note: "line one\nline two" }, "10.4", "A record argument with a set inside it: the set's elements are in the order of section 4.10, as in the text."),
+  pair("probe", "arguments", "Catalogue.probe", 1, probe, "10.3", "One value of every scalar and collection type, in an ordinary range. The float needs all 64 bits."),
+  pair("probe-low", "arguments", "Catalogue.probe", 1, valueOf("request/probe-low"), "10.3", "The lower bounds: the least int, int64 and duration, midnight, empty bytes and empty collections."),
+  pair("probe-high", "arguments", "Catalogue.probe", 1, valueOf("request/probe-high"), "10.3", "The upper bounds: the greatest int, int64 and duration, and the last instant of a day."),
+  pair("probe-float-half", "arguments", "Catalogue.probe", 1, { ...probe, ratio: f(1.5) }, "10.3", "A float that 16 bits hold exactly is written in 16."),
+  pair("probe-float-single", "arguments", "Catalogue.probe", 1, { ...probe, ratio: f(100000) }, "10.3", "A float that 32 bits hold exactly, and 16 do not, is written in 32."),
+  pair("probe-float-subnormal", "arguments", "Catalogue.probe", 1, { ...probe, ratio: f(5.960464477539063e-8) }, "10.3", "The least positive float that 16 bits hold: a subnormal there, written in 16."),
+  pair("probe-float-integral", "arguments", "Catalogue.probe", 1, { ...probe, ratio: f(3) }, "10.3", "A float whose value is integral is a float item, never an integer item; its paired text is an integer token."),
+  pair("probe-float-not-a-number", "arguments", "Catalogue.probe", 1, { ...probe, ratio: "NaN" }, "10.3", "Not-a-number has one spelling. Its paired text is the string of section 2.5."),
+  pair("probe-float-infinity", "arguments", "Catalogue.probe", 1, { ...probe, ratio: "-Infinity" }, "10.3", "Negative infinity, written in 16 bits. Its paired text is the string of section 2.5."),
+  pair("result-get", "result", "Catalogue.get", 2, boots, "10.4", "A record result: the body is the value's item, with no wrapper."),
+  pair("result-find", "result", "Catalogue.find", 2, [boots, { id: "i-2", price: "0", status: "Closed", tags: [] }], "10.4", "A list result. An optional field that is absent is not written."),
+  pair("result-find-empty", "result", "Catalogue.find", 1, [], "10.4", "An empty list result: the empty array.", "80"),
+  pair("result-count", "result", "Catalogue.count", 1, 3, "10.4", "A scalar result: the body is one integer item.", "03"),
+  pair("result-probe", "result", "Catalogue.probe", 1, odd, "10.4", "A string result: a text string holds its characters as UTF-8, with no escape."),
+
+  // What the reader refuses before any type is consulted (section 10.2).
+  unread("empty", { hex: "" }, "No bytes: there is no item."),
+  unread("truncated", { hex: "a162696463692d" }, "The bytes end inside a text string."),
+  unread("trailing-bytes", { hex: "a162696463692d3100" }, "One item and then another byte: a document is exactly one item."),
+  unread("indefinite-length", { hex: "bf62696463692d31ff" }, "A map of indefinite length."),
+  unread("head-not-shortest", { hex: "b80162696463692d31" }, "A map's count of one written in a following byte, which its head could have held."),
+  unread("null", { raw: [{ hex: "a1" }, "id", { hex: "f6" }] }, "The simple value null: this encoding has no value that stands for absence."),
+  unread("tag", { raw: [{ hex: "a1" }, "id", { hex: "c0" }, "i-1"] }, "A tagged item."),
+  unread("map-key-kind", { raw: [{ hex: "a1" }, 1n, "i-1"] }, "A map key that is not a text string."),
+  unread("map-repeat", { raw: [{ hex: "a2" }, "id", "i-1", "id", "i-1"] }, "A map that writes a key twice."),
+  unread("text-not-utf8", { raw: [{ hex: "a1" }, "id", { hex: "61ff" }] }, "A text string whose bytes are not UTF-8."),
+  refused("map-order", "arguments", "Catalogue.find", 2, { raw: [{ hex: "a3" }, "after", "i-9", "filter", all, "limit", 50n] }, "InvalidJson", [], "10.2", "A map whose entries are in the member order of the text and not in the order of their keys' bytes."),
+  refused("integer-not-shortest", "arguments", "Catalogue.find", 2, { raw: [{ hex: "a2" }, "limit", { hex: "1805" }, "filter", all] }, "InvalidJson", [], "10.2", "The integer five written in a following byte."),
+  refused("float-not-shortest", "arguments", "Catalogue.probe", 1, { probe: { ratio: { hex: "fb3ff8000000000000" } } }, "InvalidJson", [], "10.2", "The float 1.5 written in 64 bits, which 16 hold."),
+  refused("negative-zero", "arguments", "Catalogue.probe", 1, { probe: { ratio: { hex: "f98000" } } }, "InvalidJson", [], "10.2", "Negative zero: zero has one spelling."),
+  refused("not-a-number-payload", "arguments", "Catalogue.probe", 1, { probe: { ratio: { hex: "f97e01" } } }, "InvalidJson", [], "10.2", "A not-a-number with other bits than the one spelling."),
+  unread("nesting", { raw: [{ hex: "a1" }, "id", { hex: "81".repeat(511) + "80" }] }, "One level of nesting more than the bound: the refusal is at the array that exceeds it.", "LimitExceeded", ["id", ...Array(511).fill(0)]),
+
+  // An item of another kind or range than the type takes, and the rules of section 4 that carry over (section 10.3).
+  mistyped("int-float", { count: x(1.5) }, "WrongKind", ["count"], "A float item where an int is declared."),
+  mistyped("int-range", { count: 2147483648n }, "WrongKind", ["count"], "An integer outside the 32-bit range where an int is declared, as in section 4.2."),
+  mistyped("float-integer", { ratio: 1n }, "WrongKind", ["ratio"], "An integer item where a float is declared: the item's kind is the type's, with no reading of one for the other."),
+  mistyped("bool-integer", { flag: 1n }, "WrongKind", ["flag"], "An integer item where a bool is declared."),
+  mistyped("bytes-text", { blob: "AQID" }, "WrongKind", ["blob"], "Bytes written as the text of section 4.6: bytes are a byte string here."),
+  mistyped("int64-text", { big: "9007199254740993" }, "WrongKind", ["big"], "An int64 written as the text of section 4.6: an int64 is an integer item here."),
+  mistyped("int64-range", { big: 9223372036854775808n }, "OutOfRange", ["big"], "An integer one past the greatest int64."),
+  mistyped("time-of-day-text", { at: "09:30:00.5" }, "WrongKind", ["at"], "A time of day written as the text of section 4.6."),
+  mistyped("time-of-day-range", { at: 864000000000n }, "OutOfRange", ["at"], "A count of a whole day: the last instant of a day is one less."),
+  mistyped("duration-range", { wait: -9223372036854775809n }, "OutOfRange", ["wait"], "An integer one below the least duration."),
+  mistyped("decimal-spelling", { amount: "12.250" }, "OutOfRange", ["amount"], "A decimal is the text of section 4.6 in a text string, and that text has one spelling."),
+  mistyped("enum-case", { status: "Pending" }, "UnknownTag", ["status"], "A text string that is no case of the enumeration."),
+  mistyped("tuple-arity", { pair: ["x"] }, "OutOfRange", ["pair"], "A tuple of another length."),
+  mistyped("set-order", { tags: ["b", "a"] }, "OutOfRange", ["tags", 1], "A set out of the order of section 4.10."),
+  mistyped("keyed-map-order", { byDay: [[1n, "a"], [2n, "b"], [10n, "j"]] }, "OutOfRange", ["byDay", 2, 0], "A keyed map in the order of its keys' numbers. The order is of the keys' canonical texts, in this encoding as in the text: 1, 10, 2."),
+  mistyped("keyed-map-entry", { byDay: [[1n, "a", true]] }, "OutOfRange", ["byDay", 0], "A keyed map entry of three items."),
+  mistyped("keyed-map-map", { byDay: m({ 1: "a" }) }, "WrongKind", ["byDay"], "A keyed map written as a map: it is an array of pairs."),
+  mistyped("map-value", { names: m({ a: 1n }) }, "WrongKind", ["names", "a"], "A map whose value is of another kind: the refusal is at the entry's key."),
+
+  // Refusals of the two documents (section 10.4).
+  misbound("positional", "Catalogue.get", 2, ["i-1"], "WrongKind", [], "An array of arguments in declared order: arguments are bound by name."),
+  misbound("missing-argument", "Catalogue.get", 2, m({}), "MissingField", ["id"], "A required argument that is absent."),
+  misbound("undeclared-argument", "Catalogue.get", 2, m({ colour: "red", id: "i-1" }), "UndeclaredMember", ["colour"], "An entry that names no argument."),
+  misbound("argument-kind", "Catalogue.get", 2, m({ id: Buffer.from("i-1") }), "WrongKind", ["id"], "A byte string where a str is declared."),
+  misbound("constraint-length", "Catalogue.get", 2, m({ id: "" }), "OutOfRange", ["id"], "A string shorter than the argument's constraint admits."),
+  misbound("constraint-int", "Catalogue.find", 1, m({ filter: all, limit: 101n }), "OutOfRange", ["limit"], "An integer above the argument's constraint."),
+  misbound("union-missing-tag", "Catalogue.find", 1, m({ filter: m({}) }), "MissingField", ["filter", "$type"], "A union with no $type entry."),
+  misbound("union-tag-kind", "Catalogue.find", 1, m({ filter: m({ $type: 1n }) }), "WrongKind", ["filter", "$type"], "A $type that is not a text string."),
+  misbound("union-unknown-case", "Catalogue.find", 1, m({ filter: m({ $type: "Never" }) }), "UnknownTag", ["filter", "$type"], "A $type that names no case."),
+  misbound("union-undeclared-member", "Catalogue.find", 1, m({ filter: m({ $type: "All", status: "Open" }) }), "UndeclaredMember", ["filter", "status"], "A field of another case."),
+  misbound("record-missing-field", "Catalogue.put", 2, m({ item: m({ id: "i-1", price: "12.5", status: "Open" }) }), "MissingField", ["item", "tags"], "A record without a required field."),
+  refused("result-kind", "result", "Catalogue.count", 1, { item: "3" }, "WrongKind", [], "10.4", "A text string where the result is an int."),
+  refused("result-truncated", "result", "Catalogue.get", 2, { hex: "a5" }, "InvalidJson", [], "10.4", "A reply whose bytes end after a map's head."),
+  refused("result-undeclared-member", "result", "Catalogue.get", 2, { item: m({ ...bootsItem, colour: "red" }) }, "UndeclaredMember", ["colour"], "10.4", "A record result with an entry that names no field."),
+];
+
+export const families = { contract, request, reply, error, negotiation, binary };

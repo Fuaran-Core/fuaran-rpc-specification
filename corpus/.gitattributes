@@ -1,0 +1,2 @@
+# A binary document is bytes, not text: a checkout must never rewrite a line ending inside one.
+*.cbor -text

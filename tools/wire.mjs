@@ -516,7 +516,11 @@ export function encodeArguments(doc, method, v) {
 
 /** The model of an arguments document from its bytes, or a `Refusal` at a path inside it. */
 export function decodeArguments(doc, method, bytes) {
-  const n = read(bytes);
+  return argumentsOf(doc, method, read(bytes));
+}
+
+/** The same, from what a reader read: the strict reader above, or the binary encoding's (cbor.mjs). */
+export function argumentsOf(doc, method, n) {
   want(n, "object", []);
   const v = decodeMembers(doc, method.arguments, n, [], []);
   for (const a of method.arguments)
@@ -733,6 +737,41 @@ export function schemaOf(fieldValue) {
 export function negotiate(spoken, served) {
   const common = spoken.filter((v) => served.includes(v));
   return common.length ? Math.max(...common) : undefined;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Section 10.5: the encoding a request is read and answered in.
+
+/** A media type or range in lower case, and whether a `q` parameter gives it the weight zero. */
+function mediaRange(text) {
+  const [type, ...parameters] = text.split(";").map((p) => p.trim());
+  const weightZero = parameters.some((p) => /^q=[0.]+$/i.test(p.replace(/\s/g, "")));
+  return { type: type.toLowerCase(), parameters, weightZero };
+}
+
+/**
+ * `{ encoding }`, `json` or `binary`, for a request that passes checks 3 and 4 of section 5.6 as section
+ * 10.5 amends them; `{ status }`, 415 or 406, for one that does not. `contentType` and `accept` are field
+ * values, undefined when the request carries no such field; `serves` is whether the server serves the
+ * binary profile.
+ */
+export function encodingOf({ contentType, accept, serves }) {
+  const sent = contentType === undefined ? undefined : mediaRange(contentType);
+  const charsetOnly = (ps) => ps.every((p) => /^charset\s*=\s*"?utf-8"?$/i.test(p));
+  const media =
+    sent?.type === "application/json" && charsetOnly(sent.parameters)
+      ? "application/json"
+      : sent?.type === "application/cbor" && sent.parameters.length === 0 && serves
+        ? "application/cbor"
+        : undefined;
+  if (!media) return { status: 415 };
+  const admitted =
+    accept === undefined ||
+    accept
+      .split(",")
+      .map(mediaRange)
+      .some((r) => !r.weightZero && [media, "application/*", "*/*"].includes(r.type));
+  return admitted ? { encoding: media === "application/cbor" ? "binary" : "json" } : { status: 406 };
 }
 
 // ---------------------------------------------------------------------------------------------------
